@@ -1,0 +1,205 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createValleyMap } from './world/grid';
+import { cellKey, computeDistanceField, findPath, validateTowerPlacement } from './world/pathfinding';
+import {
+  buildSpawnSchedule,
+  calculateEarlySendBonus,
+  getEnemyHpScale,
+  getTotalWaveEnemies,
+  getWaveDefinition,
+  WAVES,
+} from './world/waves';
+import {
+  canUpgradeTower,
+  getSellRefund,
+  getTowerStats,
+  rotateAngleToward,
+  selectTargetEnemy,
+  TOWER_DEFS,
+} from './entities/towers';
+import {
+  applySlowDebuff,
+  calculateMitigatedDamage,
+  getEffectiveEnemySpeed,
+} from './entities/enemies';
+import { EnemyEntity, EnemyType, TargetingMode, TILE_SIZE, TowerEntity, TowerType } from './types';
+
+function makeTower(overrides: Partial<TowerEntity> = {}): TowerEntity {
+  return {
+    id: 1,
+    type: TowerType.Archer,
+    col: 5,
+    row: 5,
+    x: 5.5 * TILE_SIZE,
+    y: 5.5 * TILE_SIZE,
+    tier: 0,
+    angle: 0,
+    cooldown: 0,
+    recoil: 0,
+    targeting: TargetingMode.First,
+    totalInvested: TOWER_DEFS[TowerType.Archer].cost,
+    kills: 0,
+    damageDealt: 0,
+    placeAnim: 0,
+    upgradeFlash: 0,
+    ...overrides,
+  };
+}
+
+function makeEnemy(id: number, x: number, y: number, hp: number, distToBase: number): EnemyEntity {
+  return {
+    id,
+    type: EnemyType.Raider,
+    x,
+    y,
+    angle: 0,
+    hp,
+    maxHp: hp,
+    armor: 0,
+    baseSpeed: 2,
+    reward: 10,
+    livesCost: 1,
+    slowTimer: 0,
+    slowFactor: 0,
+    slowResist: 0,
+    hitFlash: 0,
+    walkPhase: 0,
+    squash: 0,
+    distToBase,
+    pathIndex: 0,
+    path: [],
+    dead: false,
+    deathTimer: 0,
+    deathAngle: 0,
+    reachedBase: false,
+  };
+}
+
+test('valley map has valid baseline path from spawn to base', () => {
+  const map = createValleyMap();
+  const occupied = new Set<number>();
+  const path = findPath(map, map.spawn, map.base, occupied);
+  assert.ok(path !== null, 'expected baseline path to exist');
+  assert.equal(path[0].col, map.spawn.col);
+  assert.equal(path[0].row, map.spawn.row);
+  assert.equal(path[path.length - 1].col, map.base.col);
+  assert.equal(path[path.length - 1].row, map.base.row);
+  assert.ok(path.length >= 18);
+});
+
+test('placing a vertical tower wall lengthens the dynamic path', () => {
+  const map = createValleyMap();
+  const empty = new Set<number>();
+  const baseline = findPath(map, map.spawn, map.base, empty)!;
+
+  const wall = new Set<number>();
+  for (let r = 3; r <= 8; r++) {
+    wall.add(cellKey(9, r));
+  }
+  const rerouted = findPath(map, map.spawn, map.base, wall);
+  assert.ok(rerouted !== null, 'rerouted path should go around the wall');
+  assert.ok(rerouted.length > baseline.length, 'wall should increase total maze length');
+  assert.ok(!rerouted.some((pt) => pt.col === 9 && pt.row >= 3 && pt.row <= 8));
+});
+
+test('anti-block validator prevents completely sealing spawn to base', () => {
+  const map = createValleyMap();
+  const occupied = new Set<number>();
+  // Block column 5 across all grass rows except row 2
+  for (let r = 1; r <= map.rows - 2; r++) {
+    if (r !== 2) occupied.add(cellKey(5, r));
+  }
+  // Closing row 2 seals off the entire valley!
+  const result = validateTowerPlacement(map, { col: 5, row: 2 }, occupied, []);
+  assert.equal(result.valid, false);
+  assert.equal(result.reason, 'blocks_spawn');
+  assert.equal(result.previewPath, null);
+});
+
+test('anti-block validator prevents sealing off an active enemy pocket', () => {
+  const map = createValleyMap();
+  const occupied = new Set<number>();
+  // Create a 3-sided pocket around (10, 6), leaving (11, 6) open
+  occupied.add(cellKey(9, 6));
+  occupied.add(cellKey(10, 5));
+  occupied.add(cellKey(10, 7));
+
+  const res = validateTowerPlacement(map, { col: 11, row: 6 }, occupied, [{ col: 10, row: 6 }]);
+  assert.equal(res.valid, false);
+  assert.equal(res.reason, 'blocks_enemy');
+
+  // Also reject placing directly on top of an active enemy
+  const onEnemy = validateTowerPlacement(map, { col: 10, row: 6 }, new Set(), [{ col: 10, row: 6 }]);
+  assert.equal(onEnemy.valid, false);
+  assert.equal(onEnemy.reason, 'enemy_on_tile');
+});
+
+test('BFS distance field accurately measures steps to base', () => {
+  const map = createValleyMap();
+  const dist = computeDistanceField(map, new Set());
+  assert.equal(dist[map.base.row][map.base.col], 0);
+  assert.ok(dist[map.spawn.row][map.spawn.col] > 15);
+  assert.equal(dist[0][5], -1); // water tile unreachable
+});
+
+test('tower targeting modes select First, Closest, and Strongest properly', () => {
+  const tower = makeTower();
+  const eClose = makeEnemy(1, tower.x + 25, tower.y, 40, 500);
+  const eFirst = makeEnemy(2, tower.x + 90, tower.y, 35, 120);
+  const eStrong = makeEnemy(3, tower.x + 70, tower.y, 260, 400);
+  const eOutOfRange = makeEnemy(4, tower.x + 500, tower.y, 999, 10);
+  const enemies = [eClose, eFirst, eStrong, eOutOfRange];
+
+  tower.targeting = TargetingMode.First;
+  assert.equal(selectTargetEnemy(tower, enemies)?.id, 2);
+
+  tower.targeting = TargetingMode.Closest;
+  assert.equal(selectTargetEnemy(tower, enemies)?.id, 1);
+
+  tower.targeting = TargetingMode.Strongest;
+  assert.equal(selectTargetEnemy(tower, enemies)?.id, 3);
+});
+
+test('tower upgrade affordability and sell refund math', () => {
+  const tower = makeTower({ type: TowerType.Mortar, totalInvested: 85, tier: 0 });
+  const tier1Stats = getTowerStats(tower);
+  assert.equal(canUpgradeTower(tower, tier1Stats.upgradeCost - 1), false);
+  assert.equal(canUpgradeTower(tower, tier1Stats.upgradeCost), true);
+  assert.equal(getSellRefund(tower), Math.round(85 * 0.72));
+
+  tower.tier = 2;
+  assert.equal(canUpgradeTower(tower, 9999), false);
+});
+
+test('angle rotation takes shortest angular path', () => {
+  const next = rotateAngleToward(Math.PI - 0.1, -Math.PI + 0.1, 0.5);
+  assert.ok(Math.abs(Math.atan2(Math.sin(next - (-Math.PI + 0.1)), Math.cos(next - (-Math.PI + 0.1)))) < 0.01);
+});
+
+test('armor mitigation keeps at least 20% damage floor and slow debuff respects resistance', () => {
+  assert.equal(calculateMitigatedDamage(10, 8), 2);
+  assert.equal(calculateMitigatedDamage(10, 100), 2);
+  assert.equal(calculateMitigatedDamage(50, 10), 40);
+
+  const enemy = makeEnemy(1, 0, 0, 100, 100);
+  enemy.slowResist = 0;
+  applySlowDebuff(enemy, 0.5, 2.5);
+  assert.ok(getEffectiveEnemySpeed(enemy) < enemy.baseSpeed * 0.55);
+
+  const boss = makeEnemy(2, 0, 0, 900, 100);
+  boss.slowResist = 0.5;
+  applySlowDebuff(boss, 0.5, 2.5);
+  assert.ok(getEffectiveEnemySpeed(boss) > getEffectiveEnemySpeed(enemy));
+});
+
+test('wave schedule and early-send gold bonus scale correctly', () => {
+  assert.equal(WAVES.length, 10);
+  const w1 = getWaveDefinition(1)!;
+  const schedule = buildSpawnSchedule(w1);
+  assert.equal(schedule.length, getTotalWaveEnemies(w1));
+  assert.ok(getEnemyHpScale(10) > getEnemyHpScale(1));
+
+  assert.equal(calculateEarlySendBonus(0, 16, 2), 0);
+  assert.ok(calculateEarlySendBonus(16, 16, 2) > calculateEarlySendBonus(8, 16, 2));
+});

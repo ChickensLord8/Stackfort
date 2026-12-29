@@ -1,0 +1,1140 @@
+import { applySlowDebuff, calculateMitigatedDamage, ENEMY_DEFS, getEffectiveEnemySpeed } from '../entities/enemies';
+import { createProjectile } from '../entities/projectiles';
+import {
+  canUpgradeTower,
+  getSellRefund,
+  getTowerStats,
+  rotateAngleToward,
+  selectTargetEnemy,
+  TOWER_DEFS,
+} from '../entities/towers';
+import { ParticleSystem } from '../rendering/particles';
+import { GameRenderer } from '../rendering/renderer';
+import {
+  BETWEEN_WAVE_DURATION,
+  EnemyEntity,
+  EnemyType,
+  GamePhase,
+  GridCoord,
+  HudSnapshot,
+  INITIAL_GOLD,
+  INITIAL_LIVES,
+  ProjectileEntity,
+  SelectedTowerSnapshot,
+  TargetingMode,
+  TILE_SIZE,
+  TowerEntity,
+  TowerType,
+} from '../types';
+import { cellToWorld, createValleyMap, inBounds, WorldMap, worldToCell } from '../world/grid';
+import { cellKey, computeDistanceField, findPath, PlacementCheckResult, validateTowerPlacement } from '../world/pathfinding';
+import {
+  buildSpawnSchedule,
+  calculateEarlySendBonus,
+  getEnemyHpScale,
+  getWaveDefinition,
+  SpawnEvent,
+  WAVES,
+} from '../world/waves';
+import { SoundEngine } from './audio';
+import { CameraTransform, InputManager } from './input';
+import { createInitialHudSnapshot, loadBestWave, mapPhaseToBodyState, saveBestWave } from './state';
+
+export class GameEngine {
+  private canvas: HTMLCanvasElement;
+  private ctx: CanvasRenderingContext2D;
+  private renderer: GameRenderer;
+  private particles: ParticleSystem;
+  private sound: SoundEngine;
+  private input: InputManager;
+  private onHudUpdate: (snapshot: HudSnapshot) => void;
+
+  private map: WorldMap;
+  private phase: GamePhase = GamePhase.Title;
+  private time = 0;
+  private elapsedTime = 0;
+  private speed: 1 | 2 = 1;
+  private lives = INITIAL_LIVES;
+  private maxLives = INITIAL_LIVES;
+  private gold = INITIAL_GOLD;
+  private totalGoldEarned = INITIAL_GOLD;
+  private wave = 0;
+  private waveActive = false;
+  private autoWave = false;
+  private betweenWaveTimer = 0;
+  private enemiesDefeated = 0;
+  private bestWave = 0;
+  private isVictory = false;
+
+  private towers: TowerEntity[] = [];
+  private occupiedCells = new Set<number>();
+  private enemies: EnemyEntity[] = [];
+  private projectiles: ProjectileEntity[] = [];
+  private currentPath: GridCoord[] = [];
+  private distanceField: number[][] = [];
+
+  private spawnQueue: SpawnEvent[] = [];
+  private waveTotalEnemies = 0;
+  private waveElapsed = 0;
+  private nextEntityId = 1;
+
+  private selectedBuildTower: TowerType | null = null;
+  private selectedTowerId: number | null = null;
+  private hoverCell: GridCoord | null = null;
+  private lastHoverKey = -1;
+  private hoverValidation: PlacementCheckResult | null = null;
+
+  private hitstopTimer = 0;
+  private trauma = 0;
+  private baseHitFlash = 0;
+  private toast: string | null = null;
+  private toastTone: 'info' | 'warn' | 'good' = 'info';
+  private toastTimer = 0;
+
+  private rafId = 0;
+  private lastFrameTime = 0;
+  private hudDirty = true;
+  private lastHudPush = 0;
+  private resizeObserver: ResizeObserver | null = null;
+  private camera: CameraTransform = { offsetX: 0, offsetY: 0, scale: 1, cssWidth: 1280, cssHeight: 720 };
+
+  constructor(canvas: HTMLCanvasElement, onHudUpdate: (snapshot: HudSnapshot) => void) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d')!;
+    this.onHudUpdate = onHudUpdate;
+    this.renderer = new GameRenderer();
+    this.particles = new ParticleSystem();
+    this.sound = new SoundEngine();
+    this.map = createValleyMap();
+    this.bestWave = loadBestWave();
+
+    this.input = new InputManager(
+      canvas,
+      () => this.camera,
+      (wx, wy, btn) => this.handleCanvasClick(wx, wy, btn),
+      () => this.cancelSelection(),
+    );
+
+    this.recomputeNavigation();
+    this.updateCanvasSize();
+    this.bindResizeObserver();
+    this.syncBodyState();
+    this.pushHudSnapshot(true);
+
+    // Check URL query parameter for direct start
+    if (typeof window !== 'undefined' && window.location.search.includes('autostart=1')) {
+      this.startGame(true);
+    }
+
+    this.lastFrameTime = performance.now();
+    this.rafId = requestAnimationFrame(this.loop);
+  }
+
+  public getInitialSnapshot(): HudSnapshot {
+    return createInitialHudSnapshot(WAVES.length, this.bestWave);
+  }
+
+  private handleWindowResize = () => this.updateCanvasSize();
+
+  public dispose(): void {
+    cancelAnimationFrame(this.rafId);
+    this.input.dispose();
+    window.removeEventListener('resize', this.handleWindowResize);
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
+    }
+  }
+
+  private bindResizeObserver(): void {
+    const parent = this.canvas.parentElement ?? document.body;
+    this.resizeObserver = new ResizeObserver(() => this.updateCanvasSize());
+    this.resizeObserver.observe(parent);
+    window.addEventListener('resize', this.handleWindowResize);
+  }
+
+  private updateCanvasSize(): void {
+    const rect = this.canvas.parentElement?.getBoundingClientRect() ?? {
+      width: window.innerWidth,
+      height: window.innerHeight,
+    };
+    const cssWidth = Math.max(1, Math.floor(rect.width));
+    const cssHeight = Math.max(1, Math.floor(rect.height));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    this.canvas.width = Math.floor(cssWidth * dpr);
+    this.canvas.height = Math.floor(cssHeight * dpr);
+    this.canvas.style.width = `${cssWidth}px`;
+    this.canvas.style.height = `${cssHeight}px`;
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    this.camera = this.renderer.computeCamera(cssWidth, cssHeight, this.phase, this.time);
+  }
+
+  private syncBodyState(): void {
+    document.body.dataset.state = mapPhaseToBodyState(this.phase);
+  }
+
+  private showToast(msg: string, tone: 'info' | 'warn' | 'good' = 'info', duration = 2.1): void {
+    this.toast = msg;
+    this.toastTone = tone;
+    this.toastTimer = duration;
+    this.hudDirty = true;
+  }
+
+  // ── Public UI Actions ──
+
+  public startGame(skipAudioUnlock = false): void {
+    if (!skipAudioUnlock) {
+      this.sound.unlock();
+    }
+    this.resetWorldState();
+    this.phase = GamePhase.Playing;
+    this.selectedBuildTower = TowerType.Archer;
+    this.syncBodyState();
+    this.input.clearAll();
+    this.updateCanvasSize();
+    this.showToast('Build towers to maze enemies, then press Start Wave', 'info', 3.4);
+    this.pushHudSnapshot(true);
+  }
+
+  public returnToTitle(): void {
+    this.resetWorldState();
+    this.phase = GamePhase.Title;
+    this.selectedBuildTower = null;
+    this.syncBodyState();
+    this.updateCanvasSize();
+    this.pushHudSnapshot(true);
+  }
+
+  public restartGame(): void {
+    this.startGame();
+  }
+
+  public togglePause(): void {
+    if (this.phase === GamePhase.Playing) {
+      this.phase = GamePhase.Paused;
+      this.syncBodyState();
+      this.pushHudSnapshot(true);
+    } else if (this.phase === GamePhase.Paused) {
+      this.phase = GamePhase.Playing;
+      this.input.clearAll();
+      this.syncBodyState();
+      this.pushHudSnapshot(true);
+    }
+  }
+
+  public toggleSpeed(): void {
+    this.speed = this.speed === 1 ? 2 : 1;
+    this.hudDirty = true;
+    this.pushHudSnapshot(true);
+  }
+
+  public toggleMute(): void {
+    this.sound.unlock();
+    this.sound.toggleMute();
+    this.hudDirty = true;
+    this.pushHudSnapshot(true);
+  }
+
+  public toggleAutoWave(): void {
+    this.autoWave = !this.autoWave;
+    this.hudDirty = true;
+    this.pushHudSnapshot(true);
+  }
+
+  public selectBuildTower(type: TowerType | null): void {
+    this.sound.unlock();
+    if (this.phase !== GamePhase.Playing) return;
+    if (this.selectedBuildTower === type) {
+      this.selectedBuildTower = null;
+    } else {
+      this.selectedBuildTower = type;
+      this.selectedTowerId = null;
+    }
+    this.lastHoverKey = -1;
+    this.hudDirty = true;
+    this.pushHudSnapshot(true);
+  }
+
+  public cancelSelection(): void {
+    this.selectedBuildTower = null;
+    this.selectedTowerId = null;
+    this.lastHoverKey = -1;
+    this.hudDirty = true;
+    this.pushHudSnapshot(true);
+  }
+
+  public sendNextWave(): void {
+    this.sound.unlock();
+    if (this.phase !== GamePhase.Playing || this.waveActive) return;
+    const nextWaveNum = this.wave + 1;
+    const def = getWaveDefinition(nextWaveNum);
+    if (!def) return;
+
+    // Award early-send bonus gold if called while countdown timer is running
+    if (this.wave > 0 && this.betweenWaveTimer > 0.5) {
+      const bonus = calculateEarlySendBonus(this.betweenWaveTimer, BETWEEN_WAVE_DURATION, nextWaveNum);
+      if (bonus > 0) {
+        this.gold += bonus;
+        this.totalGoldEarned += bonus;
+        const sp = cellToWorld(this.map.spawn.col, this.map.spawn.row);
+        this.particles.spawnPopup(sp.x, sp.y - 10, `+${bonus}g Early!`, '#fde047', 1.15);
+        this.showToast(`Early send bonus: +${bonus}g`, 'good', 2.0);
+      }
+    }
+
+    this.wave = nextWaveNum;
+    this.waveActive = true;
+    this.betweenWaveTimer = 0;
+    this.waveElapsed = 0;
+    this.spawnQueue = buildSpawnSchedule(def);
+    this.waveTotalEnemies = this.spawnQueue.length;
+    this.sound.playWaveHorn();
+    this.showToast(`Wave ${def.waveNumber}: ${def.title}`, 'info', 2.6);
+    this.hudDirty = true;
+    this.pushHudSnapshot(true);
+  }
+
+  public setSelectedTowerTargeting(mode: TargetingMode): void {
+    const tower = this.getSelectedTower();
+    if (!tower) return;
+    tower.targeting = mode;
+    this.hudDirty = true;
+    this.pushHudSnapshot(true);
+  }
+
+  public upgradeSelectedTower(): void {
+    this.sound.unlock();
+    const tower = this.getSelectedTower();
+    if (!tower || !canUpgradeTower(tower, this.gold)) {
+      this.sound.playInvalid();
+      return;
+    }
+    const stats = getTowerStats(tower);
+    this.gold -= stats.upgradeCost;
+    tower.totalInvested += stats.upgradeCost;
+    tower.tier = (tower.tier + 1) as 0 | 1 | 2;
+    tower.placeAnim = 1;
+    tower.upgradeFlash = 1;
+    this.sound.playUpgrade();
+    this.particles.burst(tower.x, tower.y, 18, 18, ['#fde047', '#f59e0b', '#fffbeb'], 115, 190, 4);
+    this.particles.spawnShockwave(tower.x, tower.y, 38, '#fde047', 0.35);
+    this.particles.spawnPopup(tower.x, tower.y - 14, `Tier ${tower.tier + 1}!`, '#fde047', 1.15);
+    this.hudDirty = true;
+    this.pushHudSnapshot(true);
+  }
+
+  public sellSelectedTower(): void {
+    this.sound.unlock();
+    const tower = this.getSelectedTower();
+    if (!tower) return;
+    const refund = getSellRefund(tower);
+    this.gold += refund;
+    this.towers = this.towers.filter((t) => t.id !== tower.id);
+    this.occupiedCells.delete(cellKey(tower.col, tower.row));
+    this.selectedTowerId = null;
+    this.lastHoverKey = -1;
+    this.recomputeNavigation();
+    this.sound.playSell();
+    this.particles.burst(tower.x, tower.y, 10, 14, ['#d6c5a7', '#facc15', '#8c7d6b'], 95, 190, 3.5);
+    this.particles.spawnPopup(tower.x, tower.y - 10, `+${refund}g`, '#fde047', 1.1);
+    this.hudDirty = true;
+    this.pushHudSnapshot(true);
+  }
+
+  private resetWorldState(): void {
+    this.lives = INITIAL_LIVES;
+    this.maxLives = INITIAL_LIVES;
+    this.gold = INITIAL_GOLD;
+    this.totalGoldEarned = INITIAL_GOLD;
+    this.wave = 0;
+    this.waveActive = false;
+    this.waveTotalEnemies = 0;
+    this.betweenWaveTimer = 0;
+    this.elapsedTime = 0;
+    this.enemiesDefeated = 0;
+    this.isVictory = false;
+    this.speed = 1;
+    this.towers = [];
+    this.occupiedCells.clear();
+    this.enemies = [];
+    this.projectiles = [];
+    this.spawnQueue = [];
+    this.selectedTowerId = null;
+    this.selectedBuildTower = null;
+    this.hoverValidation = null;
+    this.lastHoverKey = -1;
+    this.hitstopTimer = 0;
+    this.trauma = 0;
+    this.baseHitFlash = 0;
+    this.particles.clear();
+    this.recomputeNavigation();
+  }
+
+  private getSelectedTower(): TowerEntity | null {
+    if (this.selectedTowerId === null) return null;
+    return this.towers.find((t) => t.id === this.selectedTowerId) ?? null;
+  }
+
+  private getActiveEnemyCells(): GridCoord[] {
+    const out: GridCoord[] = [];
+    for (let i = 0; i < this.enemies.length; i++) {
+      const e = this.enemies[i];
+      if (!e.dead && !e.reachedBase) {
+        out.push(worldToCell(e.x, e.y));
+      }
+    }
+    return out;
+  }
+
+  private recomputeNavigation(): void {
+    this.distanceField = computeDistanceField(this.map, this.occupiedCells);
+    const spPath = findPath(this.map, this.map.spawn, this.map.base, this.occupiedCells);
+    if (spPath) {
+      this.currentPath = spPath;
+    }
+
+    // Re-route every active enemy immediately so mazes respond live!
+    for (let i = 0; i < this.enemies.length; i++) {
+      const e = this.enemies[i];
+      if (e.dead || e.reachedBase) continue;
+      const cell = worldToCell(e.x, e.y);
+      const path = findPath(this.map, cell, this.map.base, this.occupiedCells);
+      if (path && path.length > 0) {
+        e.path = path;
+        e.pathIndex = path.length > 1 ? 1 : 0;
+      }
+    }
+    this.hudDirty = true;
+  }
+
+  private handleCanvasClick(worldX: number, worldY: number, button: number): void {
+    this.sound.unlock();
+    if (this.phase !== GamePhase.Playing) return;
+    if (button === 2) {
+      this.cancelSelection();
+      return;
+    }
+
+    const cell = worldToCell(worldX, worldY);
+    if (!inBounds(cell.col, cell.row)) {
+      this.cancelSelection();
+      return;
+    }
+
+    // Clicking an existing tower inspects it
+    const existing = this.towers.find((t) => t.col === cell.col && t.row === cell.row);
+    if (existing) {
+      this.selectedTowerId = existing.id;
+      this.selectedBuildTower = null;
+      this.hudDirty = true;
+      this.pushHudSnapshot(true);
+      return;
+    }
+
+    // Otherwise try placing selected build tower
+    if (this.selectedBuildTower) {
+      this.tryPlaceTower(this.selectedBuildTower, cell);
+    } else {
+      this.selectedTowerId = null;
+      this.hudDirty = true;
+      this.pushHudSnapshot(true);
+    }
+  }
+
+  private tryPlaceTower(type: TowerType, cell: GridCoord): void {
+    const def = TOWER_DEFS[type];
+    if (this.gold < def.cost) {
+      this.sound.playInvalid();
+      this.showToast(`Need ${def.cost}g for ${def.name} tower`, 'warn', 1.8);
+      return;
+    }
+
+    const check = validateTowerPlacement(this.map, cell, this.occupiedCells, this.getActiveEnemyCells());
+    if (!check.valid) {
+      this.sound.playInvalid();
+      if (check.reason === 'blocks_spawn' || check.reason === 'blocks_enemy') {
+        this.showToast('Cannot seal off the path to the castle!', 'warn', 2.2);
+      } else if (check.reason === 'enemy_on_tile') {
+        this.showToast('Cannot build on top of an enemy!', 'warn', 1.8);
+      } else {
+        this.showToast('Cannot build on that tile', 'warn', 1.5);
+      }
+      return;
+    }
+
+    const pos = cellToWorld(cell.col, cell.row);
+    const tower: TowerEntity = {
+      id: this.nextEntityId++,
+      type,
+      col: cell.col,
+      row: cell.row,
+      x: pos.x,
+      y: pos.y,
+      tier: 0,
+      angle: Math.PI, // face west toward incoming spawn
+      cooldown: 0.15,
+      recoil: 0,
+      targeting: TargetingMode.First,
+      totalInvested: def.cost,
+      kills: 0,
+      damageDealt: 0,
+      placeAnim: 1,
+      upgradeFlash: 0,
+    };
+
+    this.gold -= def.cost;
+    this.towers.push(tower);
+    this.occupiedCells.add(cellKey(cell.col, cell.row));
+    this.lastHoverKey = -1;
+    this.recomputeNavigation();
+    this.sound.playPlace();
+    this.particles.burst(pos.x, pos.y, 4, 12, ['#b89f72', '#d6c5a7', '#7b9c54'], 85, 180, 3.8);
+    this.trauma = Math.min(1, this.trauma + 0.14);
+    this.hudDirty = true;
+    this.pushHudSnapshot(true);
+  }
+
+  private handleHotkeys(): void {
+    if (this.phase === GamePhase.Title) {
+      if (this.input.consumeKey('Enter') || this.input.consumeKey('Space')) {
+        this.startGame();
+      }
+      return;
+    }
+
+    if (this.input.consumeKey('KeyM')) {
+      this.toggleMute();
+    }
+
+    if (this.phase === GamePhase.Playing || this.phase === GamePhase.Paused) {
+      if (this.input.consumeKey('KeyP')) {
+        this.togglePause();
+        return;
+      }
+      if (this.input.consumeKey('Escape')) {
+        if (this.phase === GamePhase.Playing && (this.selectedBuildTower || this.selectedTowerId !== null)) {
+          this.cancelSelection();
+        } else {
+          this.togglePause();
+        }
+        return;
+      }
+    }
+
+    if (this.phase !== GamePhase.Playing) return;
+
+    if (this.input.consumeKey('Digit1')) this.selectBuildTower(TowerType.Archer);
+    if (this.input.consumeKey('Digit2')) this.selectBuildTower(TowerType.Mortar);
+    if (this.input.consumeKey('Digit3')) this.selectBuildTower(TowerType.Frost);
+    if (this.input.consumeKey('Space')) {
+      if (!this.waveActive) this.sendNextWave();
+    }
+    if (this.input.consumeKey('KeyF')) this.toggleSpeed();
+    if (this.input.consumeKey('KeyU')) this.upgradeSelectedTower();
+    if (this.input.consumeKey('KeyX') || this.input.consumeKey('Backspace')) {
+      this.sellSelectedTower();
+    }
+    if (this.input.consumeKey('KeyR')) this.restartGame();
+  }
+
+  // ── Main Clamped Loop ──
+
+  private loop = (now: number): void => {
+    const rawDt = (now - this.lastFrameTime) / 1000;
+    this.lastFrameTime = now;
+    const dt = Math.min(Math.max(rawDt, 0), 0.05);
+
+    this.time += dt;
+    this.handleHotkeys();
+    this.input.clearFrameEdges();
+
+    // Update ambient title camera pan
+    if (this.phase === GamePhase.Title) {
+      this.camera = this.renderer.computeCamera(
+        this.camera.cssWidth,
+        this.camera.cssHeight,
+        this.phase,
+        this.time,
+      );
+      this.spawnAmbientPollen(dt);
+      this.particles.update(dt);
+    }
+
+    if (this.phase === GamePhase.Playing) {
+      this.updateHoverState();
+      this.updateToast(dt);
+      this.baseHitFlash = Math.max(0, this.baseHitFlash - dt * 2.8);
+      this.trauma = Math.max(0, this.trauma - dt * 2.2);
+
+      // Hitstop freezes simulation briefly on heavy hits/boss kills while camera shake & particles keep ticking
+      if (this.hitstopTimer > 0) {
+        this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
+        this.particles.update(dt * 0.45);
+      } else {
+        const simDt = dt * this.speed;
+        this.elapsedTime += simDt;
+        this.stepSimulation(simDt);
+        this.particles.update(simDt);
+      }
+      this.spawnAmbientPollen(dt);
+    }
+
+    // Compute camera shake
+    const shakeMag = this.trauma * this.trauma * 10;
+    const shakeX = shakeMag > 0.1 ? (Math.random() - 0.5) * 2 * shakeMag : 0;
+    const shakeY = shakeMag > 0.1 ? (Math.random() - 0.5) * 2 * shakeMag : 0;
+
+    this.renderer.render(this.ctx, this.camera, {
+      phase: this.phase,
+      time: this.time,
+      map: this.map,
+      towers: this.towers,
+      enemies: this.enemies,
+      projectiles: this.projectiles,
+      currentPath: this.currentPath,
+      hoverCell: this.hoverCell,
+      selectedBuildTower: this.selectedBuildTower,
+      selectedTower: this.getSelectedTower(),
+      hoverValidation: this.hoverValidation,
+      canAffordBuild: this.selectedBuildTower ? this.gold >= TOWER_DEFS[this.selectedBuildTower].cost : false,
+      shakeX,
+      shakeY,
+      particles: this.particles,
+      baseHitFlash: this.baseHitFlash,
+    });
+
+    // Throttled HUD pushes so React never reconciles at 60Hz needlessly
+    if (this.hudDirty || now - this.lastHudPush > 200) {
+      this.pushHudSnapshot(false);
+      this.lastHudPush = now;
+    }
+
+    this.rafId = requestAnimationFrame(this.loop);
+  };
+
+  private updateHoverState(): void {
+    if (!this.input.pointerInside) {
+      this.hoverCell = null;
+      this.hoverValidation = null;
+      this.lastHoverKey = -1;
+      return;
+    }
+    const cell = worldToCell(this.input.worldX, this.input.worldY);
+    if (!inBounds(cell.col, cell.row)) {
+      this.hoverCell = null;
+      this.hoverValidation = null;
+      this.lastHoverKey = -1;
+      return;
+    }
+    this.hoverCell = cell;
+
+    if (this.selectedBuildTower) {
+      const k = cellKey(cell.col, cell.row);
+      // Re-validate if hovered tile changed OR enemies are moving
+      if (k !== this.lastHoverKey || this.enemies.length > 0) {
+        this.lastHoverKey = k;
+        this.hoverValidation = validateTowerPlacement(
+          this.map,
+          cell,
+          this.occupiedCells,
+          this.getActiveEnemyCells(),
+        );
+      }
+    } else {
+      this.hoverValidation = null;
+      this.lastHoverKey = -1;
+    }
+  }
+
+  private updateToast(dt: number): void {
+    if (this.toastTimer > 0) {
+      this.toastTimer -= dt;
+      if (this.toastTimer <= 0) {
+        this.toast = null;
+        this.hudDirty = true;
+      }
+    }
+  }
+
+  private spawnAmbientPollen(dt: number): void {
+    if (Math.random() < dt * 2.2) {
+      this.particles.spawn({
+        x: Math.random() * 1180,
+        y: 60 + Math.random() * 520,
+        z: 18 + Math.random() * 35,
+        vx: 10 + Math.random() * 14,
+        vy: -3 + Math.random() * 6,
+        vz: Math.sin(this.time) * 4,
+        size: 2.2,
+        life: 2.6 + Math.random() * 2,
+        color: 'rgba(255, 248, 198, 0.75)',
+        gravity: 0,
+      });
+    }
+  }
+
+  private stepSimulation(dt: number): void {
+    // 1. Wave spawning & between-wave countdown
+    if (this.waveActive) {
+      this.waveElapsed += dt;
+      while (this.spawnQueue.length > 0 && this.waveElapsed >= this.spawnQueue[0].timeOffset) {
+        const evt = this.spawnQueue.shift()!;
+        this.spawnEnemy(evt.type);
+      }
+
+      const aliveCount = this.enemies.filter((e) => !e.dead && !e.reachedBase).length;
+      if (this.spawnQueue.length === 0 && aliveCount === 0) {
+        this.completeWave();
+      }
+    } else if (this.wave > 0 && this.wave < WAVES.length) {
+      if (this.autoWave) {
+        this.betweenWaveTimer -= dt;
+        if (this.betweenWaveTimer <= 0) {
+          this.sendNextWave();
+        }
+      }
+    }
+
+    // 2. Enemies movement, slow decay, KO topple
+    this.updateEnemies(dt);
+
+    // 3. Towers smooth rotation, target acquisition, firing
+    this.updateTowers(dt);
+
+    // 4. Projectiles movement & impact/splash
+    this.updateProjectiles(dt);
+  }
+
+  private spawnEnemy(type: EnemyType): void {
+    const def = ENEMY_DEFS[type];
+    const hpScale = getEnemyHpScale(this.wave);
+    const maxHp = Math.round(def.maxHp * hpScale);
+    const sp = cellToWorld(this.map.spawn.col, this.map.spawn.row);
+    const path = this.currentPath.length > 0 ? this.currentPath.slice() : [this.map.spawn, this.map.base];
+
+    this.enemies.push({
+      id: this.nextEntityId++,
+      type,
+      x: sp.x - 10,
+      y: sp.y,
+      angle: 0,
+      hp: maxHp,
+      maxHp,
+      armor: def.armor,
+      baseSpeed: def.speed,
+      reward: def.reward,
+      livesCost: def.livesCost,
+      slowTimer: 0,
+      slowFactor: 0,
+      slowResist: def.slowResist,
+      hitFlash: 0,
+      walkPhase: Math.random() * Math.PI * 2,
+      squash: 0,
+      distToBase: path.length * TILE_SIZE,
+      pathIndex: path.length > 1 ? 1 : 0,
+      path,
+      dead: false,
+      deathTimer: 0,
+      deathAngle: 0,
+      reachedBase: false,
+    });
+    this.hudDirty = true;
+  }
+
+  private updateEnemies(dt: number): void {
+    const basePos = cellToWorld(this.map.base.col, this.map.base.row);
+
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      const e = this.enemies[i];
+      if (e.dead) {
+        e.deathTimer -= dt;
+        e.deathAngle += dt * 5;
+        if (e.deathTimer <= 0) {
+          this.enemies.splice(i, 1);
+        }
+        continue;
+      }
+
+      if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 10);
+      if (e.squash > 0) e.squash = Math.max(0, e.squash - dt * 6);
+      if (e.slowTimer > 0) {
+        e.slowTimer = Math.max(0, e.slowTimer - dt);
+        if (e.slowTimer <= 0) e.slowFactor = 0;
+      }
+
+      const speedPx = getEffectiveEnemySpeed(e) * TILE_SIZE;
+      let moveLeft = speedPx * dt;
+
+      while (moveLeft > 0 && e.pathIndex < e.path.length) {
+        const node = e.path[e.pathIndex];
+        const target = cellToWorld(node.col, node.row);
+        const dx = target.x - e.x;
+        const dy = target.y - e.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist <= moveLeft) {
+          e.x = target.x;
+          e.y = target.y;
+          moveLeft -= dist;
+          e.pathIndex++;
+        } else {
+          const ux = dx / dist;
+          const uy = dy / dist;
+          e.x += ux * moveLeft;
+          e.y += uy * moveLeft;
+          const targetAngle = Math.atan2(uy, ux);
+          e.angle = rotateAngleToward(e.angle, targetAngle, dt * 11);
+          moveLeft = 0;
+        }
+      }
+
+      // Sync walk bob to actual traveled distance so units never skate when slowed
+      e.walkPhase += speedPx * dt * 0.14;
+
+      // Update distance-to-base for First targeting priority
+      let remaining = Math.hypot(basePos.x - e.x, basePos.y - e.y);
+      const cell = worldToCell(e.x, e.y);
+      if (inBounds(cell.col, cell.row) && this.distanceField[cell.row]?.[cell.col] >= 0) {
+        remaining = this.distanceField[cell.row][cell.col] * TILE_SIZE;
+      }
+      e.distToBase = remaining;
+
+      // Reached the castle base!
+      if (e.pathIndex >= e.path.length || Math.hypot(basePos.x - e.x, basePos.y - e.y) < 14) {
+        e.reachedBase = true;
+        this.lives = Math.max(0, this.lives - e.livesCost);
+        this.baseHitFlash = 1;
+        this.trauma = Math.min(1, this.trauma + 0.52);
+        this.sound.playBaseHit();
+        this.particles.burst(basePos.x - 10, basePos.y, 16, 18, ['#ef4444', '#fca5a5', '#f59e0b'], 135, 190, 4);
+        this.particles.spawnPopup(basePos.x, basePos.y - 18, `-${e.livesCost} ♥`, '#f87171', 1.25);
+        this.enemies.splice(i, 1);
+        this.hudDirty = true;
+
+        if (this.lives <= 0) {
+          this.triggerDefeat();
+          return;
+        }
+      }
+    }
+  }
+
+  private updateTowers(dt: number): void {
+    for (let i = 0; i < this.towers.length; i++) {
+      const t = this.towers[i];
+      if (t.placeAnim > 0) t.placeAnim = Math.max(0, t.placeAnim - dt * 3.8);
+      if (t.upgradeFlash > 0) t.upgradeFlash = Math.max(0, t.upgradeFlash - dt * 2.2);
+      if (t.recoil > 0) t.recoil = Math.max(0, t.recoil - dt * 6);
+      if (t.cooldown > 0) t.cooldown = Math.max(0, t.cooldown - dt);
+
+      const target = selectTargetEnemy(t, this.enemies);
+      if (!target) continue;
+
+      const aimAngle = Math.atan2(target.y - t.y, target.x - t.x);
+      t.angle = rotateAngleToward(t.angle, aimAngle, dt * (t.type === TowerType.Mortar ? 4.8 : 9.5));
+
+      const angleDiff = Math.abs(Math.atan2(Math.sin(aimAngle - t.angle), Math.cos(aimAngle - t.angle)));
+      if (t.cooldown <= 0 && (t.type === TowerType.Frost || angleDiff < 0.45)) {
+        const stats = getTowerStats(t);
+        t.cooldown = 1 / stats.fireRate;
+        t.recoil = 1;
+
+        // Slight lead prediction for mortar shells so artillery feels skillful and fair
+        let leadX = target.x;
+        let leadY = target.y;
+        if (t.type === TowerType.Mortar) {
+          const dist = Math.hypot(target.x - t.x, target.y - t.y);
+          const flightTime = Math.max(0.4, Math.min(0.9, dist / stats.projectileSpeed));
+          const spd = getEffectiveEnemySpeed(target) * TILE_SIZE * 0.55;
+          leadX = Math.max(20, Math.min(1160, target.x + Math.cos(target.angle) * spd * flightTime));
+          leadY = Math.max(20, Math.min(620, target.y + Math.sin(target.angle) * spd * flightTime));
+        }
+
+        const proj = createProjectile(this.nextEntityId++, t, leadX, leadY, target.id);
+        this.projectiles.push(proj);
+
+        if (t.type === TowerType.Archer) {
+          this.sound.playArrow();
+        } else if (t.type === TowerType.Mortar) {
+          this.sound.playMortarFire();
+          this.particles.burst(
+            t.x + Math.cos(t.angle) * 16,
+            t.y + Math.sin(t.angle) * 16,
+            26,
+            8,
+            ['#cbd5e1', '#fbbf24', '#94a3b8'],
+            65,
+            40,
+            4,
+          );
+          this.trauma = Math.min(1, this.trauma + 0.1);
+        } else {
+          this.sound.playFrost();
+        }
+      }
+    }
+  }
+
+  private updateProjectiles(dt: number): void {
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const p = this.projectiles[i];
+      if (!p.active) {
+        this.projectiles.splice(i, 1);
+        continue;
+      }
+
+      // Homing tracking for arrows & frost bolts while target lives
+      if (p.kind !== 'mortar' && p.targetId !== null) {
+        const tgt = this.enemies.find((e) => e.id === p.targetId && !e.dead && !e.reachedBase);
+        if (tgt) {
+          p.targetX = tgt.x;
+          p.targetY = tgt.y;
+        }
+      }
+
+      p.progress += dt / p.duration;
+      const t = Math.min(1, p.progress);
+      const prevX = p.x;
+      const prevY = p.y;
+      p.x = p.startX + (p.targetX - p.startX) * t;
+      p.y = p.startY + (p.targetY - p.startY) * t;
+      // Smooth parabolic arc height
+      p.z = (1 - t) * 24 + 4 * p.arcHeight * t * (1 - t);
+      p.angle = Math.atan2(p.y - prevY, p.x - prevX);
+
+      if (t >= 1) {
+        this.resolveProjectileImpact(p);
+        p.active = false;
+        this.projectiles.splice(i, 1);
+      }
+    }
+  }
+
+  private resolveProjectileImpact(p: ProjectileEntity): void {
+    const sourceTower = this.towers.find((tw) => tw.id === p.sourceTowerId) ?? null;
+
+    if (p.splashRadius > 0) {
+      const splashPx = p.splashRadius * TILE_SIZE;
+      const splashSq = splashPx * splashPx;
+      let hitCount = 0;
+
+      for (let i = 0; i < this.enemies.length; i++) {
+        const e = this.enemies[i];
+        if (e.dead || e.reachedBase) continue;
+        const dx = e.x - p.targetX;
+        const dy = e.y - p.targetY;
+        if (dx * dx + dy * dy <= splashSq) {
+          hitCount++;
+          const falloff = p.kind === 'mortar' ? Math.max(0.55, 1 - Math.hypot(dx, dy) / (splashPx * 1.35)) : 1;
+          this.damageEnemy(e, p.damage * falloff, sourceTower);
+          if (p.slowFactor > 0) {
+            applySlowDebuff(e, p.slowFactor, p.slowDuration);
+          }
+        }
+      }
+
+      if (p.kind === 'mortar') {
+        this.sound.playExplosion(hitCount >= 3);
+        this.particles.burst(
+          p.targetX,
+          p.targetY,
+          4,
+          20,
+          ['#f97316', '#facc15', '#785f47', '#57534e'],
+          135,
+          220,
+          5,
+        );
+        this.particles.spawnShockwave(p.targetX, p.targetY, splashPx, '#fb923c', 0.36);
+        this.trauma = Math.min(1, this.trauma + 0.24);
+        if (hitCount >= 3) this.hitstopTimer = Math.max(this.hitstopTimer, 0.032);
+      } else {
+        this.particles.burst(
+          p.targetX,
+          p.targetY,
+          8,
+          12,
+          ['#bae6fd', '#38bdf8', '#e0f2fe'],
+          95,
+          90,
+          3.6,
+        );
+        this.particles.spawnShockwave(p.targetX, p.targetY, splashPx, '#7dd3fc', 0.32);
+      }
+    } else {
+      // Single-target arrow impact
+      let target = p.targetId !== null ? this.enemies.find((e) => e.id === p.targetId && !e.dead) : undefined;
+      if (!target) {
+        // Fallback nearest within short radius
+        target = this.enemies.find(
+          (e) => !e.dead && Math.hypot(e.x - p.targetX, e.y - p.targetY) < 24,
+        );
+      }
+      if (target) {
+        this.damageEnemy(target, p.damage, sourceTower);
+      }
+      this.particles.burst(p.targetX, p.targetY, 10, 5, ['#fde68a', '#f8fafc'], 65, 160, 2.6);
+    }
+  }
+
+  private damageEnemy(enemy: EnemyEntity, rawDamage: number, source: TowerEntity | null): void {
+    const dealt = calculateMitigatedDamage(rawDamage, enemy.armor);
+    enemy.hp -= dealt;
+    enemy.hitFlash = 1;
+    enemy.squash = 0.85;
+    if (source) source.damageDealt += dealt;
+
+    if (enemy.hp <= 0 && !enemy.dead) {
+      enemy.dead = true;
+      enemy.deathTimer = 0.36;
+      enemy.deathAngle = enemy.angle;
+      if (source) source.kills++;
+
+      this.gold += enemy.reward;
+      this.totalGoldEarned += enemy.reward;
+      this.enemiesDefeated++;
+
+      const isBoss = enemy.type === EnemyType.Boss;
+      this.sound.playEnemyKill(isBoss);
+      this.particles.burst(
+        enemy.x,
+        enemy.y,
+        12,
+        isBoss ? 32 : 12,
+        isBoss ? ['#fde047', '#fb923c', '#e879f9', '#f8fafc'] : ['#f87171', '#fca5a5', '#fde047'],
+        isBoss ? 175 : 95,
+        210,
+        isBoss ? 5.5 : 3.5,
+      );
+      this.particles.spawnPopup(enemy.x, enemy.y - 6, `+${enemy.reward}g`, '#fde047', isBoss ? 1.35 : 0.96);
+
+      if (isBoss) {
+        this.hitstopTimer = Math.max(this.hitstopTimer, 0.065);
+        this.trauma = Math.min(1, this.trauma + 0.55);
+        this.particles.spawnShockwave(enemy.x, enemy.y, 78, '#fde047', 0.45);
+      }
+      this.hudDirty = true;
+    }
+  }
+
+  private completeWave(): void {
+    this.waveActive = false;
+    const def = getWaveDefinition(this.wave);
+    if (def) {
+      this.gold += def.clearBonus;
+      this.totalGoldEarned += def.clearBonus;
+      const bp = cellToWorld(this.map.base.col, this.map.base.row);
+      this.particles.spawnPopup(bp.x, bp.y - 24, `Wave Clear +${def.clearBonus}g`, '#4ade80', 1.2);
+    }
+
+    if (this.wave > this.bestWave) {
+      this.bestWave = this.wave;
+      saveBestWave(this.bestWave);
+    }
+
+    if (this.wave >= WAVES.length) {
+      this.triggerVictory();
+      return;
+    }
+
+    this.betweenWaveTimer = BETWEEN_WAVE_DURATION;
+    this.showToast(`Wave ${this.wave} cleared! +${def?.clearBonus ?? 0}g`, 'good', 2.4);
+    this.hudDirty = true;
+    this.pushHudSnapshot(true);
+  }
+
+  private triggerVictory(): void {
+    this.phase = GamePhase.Victory;
+    this.isVictory = true;
+    this.waveActive = false;
+    this.bestWave = Math.max(this.bestWave, this.wave);
+    saveBestWave(this.bestWave);
+    this.sound.playVictory();
+    this.syncBodyState();
+    this.pushHudSnapshot(true);
+  }
+
+  private triggerDefeat(): void {
+    this.phase = GamePhase.GameOver;
+    this.isVictory = false;
+    this.waveActive = false;
+    if (this.wave > this.bestWave) {
+      this.bestWave = this.wave;
+      saveBestWave(this.bestWave);
+    }
+    this.sound.playDefeat();
+    this.syncBodyState();
+    this.pushHudSnapshot(true);
+  }
+
+  private buildSelectedTowerSnapshot(): SelectedTowerSnapshot | null {
+    const t = this.getSelectedTower();
+    if (!t) return null;
+    const def = TOWER_DEFS[t.type];
+    const stats = getTowerStats(t);
+    const nextStats = t.tier < 2 ? def.tiers[t.tier + 1] : null;
+    return {
+      id: t.id,
+      type: t.type,
+      name: def.name,
+      tier: t.tier + 1,
+      maxTier: 3,
+      damage: stats.damage,
+      range: stats.range,
+      fireRate: stats.fireRate,
+      splashRadius: stats.splashRadius,
+      slowPercent: Math.round(stats.slowFactor * 100),
+      targeting: t.targeting,
+      upgradeCost: stats.upgradeCost,
+      sellRefund: getSellRefund(t),
+      kills: t.kills,
+      damageDealt: Math.round(t.damageDealt),
+      canAffordUpgrade: canUpgradeTower(t, this.gold),
+      nextTierDamage: nextStats ? nextStats.damage : null,
+      nextTierRange: nextStats ? nextStats.range : null,
+      nextTierFireRate: nextStats ? nextStats.fireRate : null,
+      nextTierSplash: nextStats ? nextStats.splashRadius : null,
+      nextTierSlowPercent: nextStats ? Math.round(nextStats.slowFactor * 100) : null,
+    };
+  }
+
+  private pushHudSnapshot(force: boolean): void {
+    if (!force && !this.hudDirty && this.phase !== GamePhase.Playing) return;
+    this.hudDirty = false;
+    const enemiesRemaining =
+      this.spawnQueue.length + this.enemies.filter((e) => !e.dead && !e.reachedBase).length;
+    const earlySendBonus =
+      !this.waveActive && this.wave > 0 && this.wave < WAVES.length
+        ? calculateEarlySendBonus(this.betweenWaveTimer, BETWEEN_WAVE_DURATION, this.wave + 1)
+        : 0;
+
+    this.onHudUpdate({
+      phase: this.phase,
+      lives: this.lives,
+      maxLives: this.maxLives,
+      gold: Math.round(this.gold),
+      wave: this.wave,
+      totalWaves: WAVES.length,
+      waveActive: this.waveActive,
+      autoWave: this.autoWave,
+      betweenWaveTimer: Math.max(0, this.betweenWaveTimer),
+      earlySendBonus,
+      enemiesRemaining,
+      waveTotalEnemies: this.waveTotalEnemies,
+      speed: this.speed,
+      muted: this.sound.isMuted(),
+      selectedBuildTower: this.selectedBuildTower,
+      selectedTower: this.buildSelectedTowerSnapshot(),
+      pathLength: Math.max(0, this.currentPath.length - 1),
+      enemiesDefeated: this.enemiesDefeated,
+      totalGoldEarned: Math.round(this.totalGoldEarned),
+      elapsedTime: this.elapsedTime,
+      bestWave: this.bestWave,
+      isVictory: this.isVictory,
+      toast: this.toast,
+      toastTone: this.toastTone,
+    });
+  }
+}
