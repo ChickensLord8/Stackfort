@@ -5,6 +5,7 @@ import {
   CrownIcon,
   LeaveDoorIcon,
   RestartIcon,
+  ScrollVoteIcon,
   ShieldIcon,
   SwapSidesIcon,
   SwordFlameIcon,
@@ -14,9 +15,10 @@ interface MpEndModalProps {
   mp: MpHudState;
   onRematch: (swapSides: boolean) => void;
   onLeave: () => void;
+  onOpenSurvey: () => void;
 }
 
-export function MpEndModal({ mp, onRematch, onLeave }: MpEndModalProps) {
+export function MpEndModal({ mp, onRematch, onLeave, onOpenSurvey }: MpEndModalProps) {
   if (!mp.room || mp.room.phase !== 'ended') return null;
 
   const isSpectator = mp.role === 'spectator';
@@ -205,6 +207,15 @@ export function MpEndModal({ mp, onRematch, onLeave }: MpEndModalProps) {
             </div>
           </div>
         )}
+
+        <button
+          type="button"
+          onClick={onOpenSurvey}
+          className="mt-3.5 cursor-pointer flex w-full min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-[#e6b85c]/45 bg-[#201911]/85 py-1.5 text-xs font-bold text-[#f7e2a8] transition-colors hover:border-[#fde047] hover:bg-[#3a2c16]"
+        >
+          <ScrollVoteIcon className="w-4 h-4 shrink-0" />
+          <span>What should we add next? Vote</span>
+        </button>
       </div>
     </div>
   );

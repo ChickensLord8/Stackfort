@@ -4,12 +4,14 @@ import { MpGameEngine, MpHudState } from './core/mpEngine';
 import { createInitialHudSnapshot, loadBestWave } from './core/state';
 import { GameRenderer } from './rendering/renderer';
 import { GameMode } from './shared/mpRules';
+import type { FavoriteModeId } from './shared/survey';
 import { GamePhase, HudSnapshot } from './types';
 import { HudOverlay } from './ui/HudOverlay';
 import { MpEndModal } from './ui/MpEndModal';
 import { MpHudOverlay } from './ui/MpHudOverlay';
 import { MpLobbyOverlay } from './ui/MpLobbyOverlay';
 import { StatusModal } from './ui/StatusModal';
+import { SurveyModal } from './ui/SurveyModal';
 import { TitleOverlay } from './ui/TitleOverlay';
 import { WAVES } from './world/waves';
 
@@ -50,6 +52,13 @@ export default function App() {
     createInitialHudSnapshot(WAVES.length, loadBestWave()),
   );
   const [mp, setMp] = useState<MpHudState>(INITIAL_MP_STATE);
+  const [surveyOpen, setSurveyOpen] = useState(false);
+  const [surveyDefaultMode, setSurveyDefaultMode] = useState<FavoriteModeId>('solo');
+
+  const openSurvey = (preferredMode: FavoriteModeId = 'solo') => {
+    setSurveyDefaultMode(preferredMode);
+    setSurveyOpen(true);
+  };
 
   // Mount exactly one engine (Solo or Multiplayer) reusing the shared baked GameRenderer
   useEffect(() => {
@@ -101,6 +110,7 @@ export default function App() {
           bestWave={hud.bestWave}
           mapId={hud.mapId}
           onSelectMap={(mapId) => soloEngineRef.current?.setMap(mapId)}
+          onOpenSurvey={() => openSurvey('solo')}
         />
       )}
 
@@ -130,6 +140,7 @@ export default function App() {
             onResume={() => soloEngineRef.current?.togglePause()}
             onRestart={() => soloEngineRef.current?.restartGame()}
             onTitle={() => soloEngineRef.current?.returnToTitle()}
+            onOpenSurvey={() => openSurvey('solo')}
           />
         )}
 
@@ -177,8 +188,21 @@ export default function App() {
           mp={mp}
           onRematch={(swap) => mpEngineRef.current?.requestRematch(swap)}
           onLeave={() => mpEngineRef.current?.leaveRoom()}
+          onOpenSurvey={() =>
+            openSurvey(
+              mp.role === 'defender' || mp.role === 'attacker' || mp.role === 'spectator'
+                ? mp.role
+                : 'solo',
+            )
+          }
         />
       )}
+
+      <SurveyModal
+        open={surveyOpen}
+        defaultMode={surveyDefaultMode}
+        onClose={() => setSurveyOpen(false)}
+      />
     </main>
   );
 }

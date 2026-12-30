@@ -687,3 +687,113 @@ export function EyeIcon({ className = 'w-4 h-4' }: { className?: string }) {
   );
 }
 
+export function ScrollVoteIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="sf-scroll-bg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#fdf0c4" />
+          <stop offset="100%" stopColor="#d8b468" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M5 4.5h12.5a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V6.5a2 2 0 0 1 .5-2z"
+        fill="url(#sf-scroll-bg)"
+        stroke="#2a1d0b"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+      <rect x="3" y="4" width="16" height="3" rx="1.5" fill="#9c6a24" stroke="#2a1d0b" strokeWidth="1.4" />
+      <path d="M8 11.8l2.2 2.2 4.8-4.5" stroke="#1d6f3c" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <line x1="8" y1="16.5" x2="15.8" y2="16.5" stroke="#6b4f24" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function TrashIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6" />
+    </svg>
+  );
+}
+
+export function FeatureWishIcon({ id, className = 'w-6 h-6' }: { id: string; className?: string }) {
+  if (id === 'new_towers') {
+    return (
+      <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+        <polygon points="13.5,2.2 5.5,13.2 11.4,13.2 10,21.8 18.5,10.2 12.6,10.2" fill="#60a5fa" stroke="#0f1f3a" strokeWidth="1.7" strokeLinejoin="round" />
+        <polygon points="12.5,5.5 8.5,11.6 12,11.6" fill="#e0f2fe" />
+      </svg>
+    );
+  }
+  if (id === 'new_maps') {
+    return (
+      <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+        <path d="M3 6.2l6-2.4 6 2.4 6-2.4v14l-6 2.4-6-2.4-6 2.4z" fill="#4ade80" stroke="#122b18" strokeWidth="1.7" strokeLinejoin="round" />
+        <path d="M9 3.8v14M15 6.2v14" stroke="#122b18" strokeWidth="1.4" />
+        <circle cx="12" cy="11.5" r="2.2" fill="#fde047" stroke="#2d1e04" strokeWidth="1" />
+      </svg>
+    );
+  }
+  if (id === 'hero_units') {
+    return (
+      <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+        <path d="M5 18.5V11a7 7 0 0 1 14 0v7.5l-7 3-7-3z" fill="#cbd5e1" stroke="#18202c" strokeWidth="1.7" strokeLinejoin="round" />
+        <rect x="7.5" y="10.5" width="9" height="2.8" rx="0.8" fill="#1e293b" />
+        <path d="M12 2.2l1.8 4.2-1.8 1.2-1.8-1.2z" fill="#facc15" stroke="#362004" strokeWidth="1.1" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (id === 'new_enemies') {
+    return (
+      <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+        <path d="M5 9L2.5 3.5l5 3.5M19 9l2.5-5.5-5 3.5" fill="#f59e0b" stroke="#2c1603" strokeWidth="1.5" strokeLinejoin="round" />
+        <rect x="5" y="8" width="14" height="12" rx="4" fill="#ea580c" stroke="#2b1005" strokeWidth="1.7" />
+        <polygon points="8.2,12.5 11.2,13.6 9,15.4" fill="#fef08a" />
+        <polygon points="15.8,12.5 12.8,13.6 15,15.4" fill="#fef08a" />
+      </svg>
+    );
+  }
+  if (id === 'coop_mode') {
+    return (
+      <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+        <path d="M7 4l5.2 2v5c0 3.2-2.2 5.4-5.2 6.5-3-1.1-5.2-3.3-5.2-6.5V6L7 4z" fill="#60a5fa" stroke="#13223b" strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M17 6.5l5 2v5c0 3.2-2.1 5.3-5 6.4-2.9-1.1-5-3.2-5-6.4v-5l5-2z" fill="#a78bfa" stroke="#22133b" strokeWidth="1.6" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (id === 'ranked_lb') {
+    return (
+      <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+        <path d="M6.5 4h11v6.2a5.5 5.5 0 0 1-11 0V4z" fill="#f472b6" stroke="#361224" strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M6.5 6H4a2 2 0 0 0 2 3.8M17.5 6H20a2 2 0 0 1-2 3.8" fill="none" stroke="#f9a8d4" strokeWidth="1.6" strokeLinecap="round" />
+        <rect x="10.2" y="15.5" width="3.6" height="3.2" fill="#e5a935" stroke="#2b1b05" strokeWidth="1.2" />
+        <rect x="7.5" y="18.7" width="9" height="2.6" rx="1" fill="#eab308" stroke="#2b1b05" strokeWidth="1.3" />
+      </svg>
+    );
+  }
+  if (id === 'map_editor') {
+    return (
+      <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+        <rect x="3.5" y="3.5" width="17" height="17" rx="3" fill="#2dd4bf" stroke="#0d312c" strokeWidth="1.7" />
+        <path d="M3.5 9.2h17M3.5 14.8h17M9.2 3.5v17M14.8 3.5v17" stroke="#0d312c" strokeWidth="1.2" opacity="0.55" />
+        <rect x="9.8" y="9.8" width="4.4" height="4.4" rx="0.8" fill="#fef08a" stroke="#362004" strokeWidth="1.2" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <path
+        d="M7 15.5a3.5 3.5 0 1 1 0-7c2.4 0 3.7 2.2 5 3.5s2.6 3.5 5 3.5a3.5 3.5 0 1 0 0-7c-2.4 0-3.7 2.2-5 3.5s-2.6 3.5-5 3.5z"
+        fill="none"
+        stroke="#f87171"
+        strokeWidth="2.8"
+        strokeLinecap="round"
+      />
+      <circle cx="12" cy="12" r="1.4" fill="#fef08a" />
+    </svg>
+  );
+}
+
+

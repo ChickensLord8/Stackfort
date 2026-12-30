@@ -1,5 +1,5 @@
 import { ARENA_MAP_ORDER, ARENA_MAPS, MapId } from '../shared/mpRules';
-import { CrownIcon, ShieldIcon, SwordFlameIcon, UsersIcon } from './Icons';
+import { CrownIcon, ScrollVoteIcon, ShieldIcon, SwordFlameIcon, UsersIcon } from './Icons';
 
 interface TitleOverlayProps {
   onStartSolo: () => void;
@@ -7,6 +7,7 @@ interface TitleOverlayProps {
   bestWave: number;
   mapId: MapId;
   onSelectMap: (mapId: MapId) => void;
+  onOpenSurvey: () => void;
 }
 
 export function TitleOverlay({
@@ -15,6 +16,7 @@ export function TitleOverlay({
   bestWave,
   mapId,
   onSelectMap,
+  onOpenSurvey,
 }: TitleOverlayProps) {
   return (
     <div className="pointer-events-none safe-hud fixed inset-0 z-20 flex flex-col justify-between overflow-y-auto p-5 sm:p-8 md:p-10">
@@ -148,6 +150,16 @@ export function TitleOverlay({
             <span>Solo best · Wave {bestWave}</span>
           </div>
         )}
+
+        <button
+          type="button"
+          data-open-survey="true"
+          onClick={onOpenSurvey}
+          className="mt-4 cursor-pointer inline-flex min-h-[38px] items-center gap-2 rounded-lg border border-[#e6b85c]/55 bg-[#201911]/88 px-4 py-1.5 font-display text-base font-bold tracking-wide text-[#fff0c2] transition-colors hover:border-[#fde047] hover:bg-[#3a2c16]"
+        >
+          <ScrollVoteIcon className="w-4 h-4 shrink-0" />
+          <span>Vote Next Feature</span>
+        </button>
       </div>
 
       {/* Unboxed quiet controls legend */}

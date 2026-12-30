@@ -43,6 +43,12 @@ import {
   shouldStartMutualRematch,
   swapSeriesScores,
 } from './shared/mpRules';
+import {
+  aggregateSurveyResponses,
+  sanitizeSurveyDraft,
+  SURVEY_NAME_MAX_LEN,
+  SURVEY_SUGGESTION_MAX_LEN,
+} from './shared/survey';
 import { EnemyEntity, EnemyType, TargetingMode, TILE_SIZE, TowerEntity, TowerType } from './types';
 
 function makeTower(overrides: Partial<TowerEntity> = {}): TowerEntity {
@@ -328,4 +334,72 @@ test('mutual rematch voting waits for both seats and swaps only when both agree'
     swapSides: false,
   });
 });
+
+test('survey draft sanitization and community aggregation enforce bounds accurately', () => {
+  const emptyRes = sanitizeSurveyDraft({
+    displayName: '   ',
+    featureVotes: [],
+    favoriteMode: 'solo',
+    nextMapVibe: 'desert',
+    funRating: 5,
+    suggestion: 'More frost towers',
+    visibility: 'public',
+  });
+  assert.equal(emptyRes.valid, false);
+  assert.equal(emptyRes.cleaned.displayName, 'Commander');
+
+  const dirtyRes = sanitizeSurveyDraft({
+    displayName: 'A'.repeat(60),
+    featureVotes: ['new_towers', 'new_towers', 'new_maps', 'hero_units', 'coop_mode'],
+    favoriteMode: 'defender',
+    nextMapVibe: 'volcano',
+    funRating: 99,
+    suggestion: 'B'.repeat(500),
+    visibility: 'private',
+  });
+  assert.equal(dirtyRes.valid, true);
+  assert.equal(dirtyRes.cleaned.displayName.length, SURVEY_NAME_MAX_LEN);
+  assert.deepEqual(dirtyRes.cleaned.featureVotes, ['new_towers', 'new_maps', 'hero_units']);
+  assert.equal(dirtyRes.cleaned.funRating, 5);
+  assert.equal(dirtyRes.cleaned.suggestion.length, SURVEY_SUGGESTION_MAX_LEN);
+  assert.equal(dirtyRes.cleaned.visibility, 'private');
+
+  const agg = aggregateSurveyResponses([
+    {
+      id: 'u1',
+      authorId: 'u1',
+      displayName: 'Alpha',
+      featureVotes: ['new_towers', 'new_maps'],
+      favoriteMode: 'defender',
+      nextMapVibe: 'volcano',
+      funRating: 5,
+      suggestion: 'Lightning tower!',
+      visibility: 'public',
+      createdAtMs: 1,
+      updatedAtMs: 1,
+    },
+    {
+      id: 'u2',
+      authorId: 'u2',
+      displayName: 'Bravo',
+      featureVotes: ['new_towers', 'coop_mode'],
+      favoriteMode: 'attacker',
+      nextMapVibe: 'volcano',
+      funRating: 3,
+      suggestion: '',
+      visibility: 'public',
+      createdAtMs: 2,
+      updatedAtMs: 2,
+    },
+  ]);
+  assert.equal(agg.totalResponses, 2);
+  assert.equal(agg.avgRating, 4);
+  assert.equal(agg.topWishes[0].def.id, 'new_towers');
+  assert.equal(agg.topWishes[0].count, 2);
+  assert.equal(agg.topWishes[0].pct, 100);
+  assert.equal(agg.vibeCounts.volcano, 2);
+  assert.equal(agg.modeCounts.defender, 1);
+  assert.equal(agg.modeCounts.attacker, 1);
+});
+
 

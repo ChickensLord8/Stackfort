@@ -1,0 +1,151 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified()
+        && request.auth.token.email == 'nouraei.muhammad@gmail.com';
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    function isValidFeatureVotes(votes) {
+      return votes is list
+        && votes.size() >= 1
+        && votes.size() <= 3
+        && votes[0] is string
+        && votes.hasOnly([
+          'new_towers',
+          'new_maps',
+          'hero_units',
+          'new_enemies',
+          'coop_mode',
+          'ranked_lb',
+          'map_editor',
+          'endless_mode'
+        ]);
+    }
+
+    function isValidSurveyResponse(data) {
+      return data.keys().hasAll([
+          'authorId',
+          'displayName',
+          'featureVotes',
+          'favoriteMode',
+          'nextMapVibe',
+          'funRating',
+          'suggestion',
+          'visibility',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'authorId',
+          'displayName',
+          'featureVotes',
+          'favoriteMode',
+          'nextMapVibe',
+          'funRating',
+          'suggestion',
+          'visibility',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.authorId)
+        && data.authorId == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 28
+        && isValidFeatureVotes(data.featureVotes)
+        && data.favoriteMode is string
+        && data.favoriteMode in ['solo', 'defender', 'attacker', 'spectator']
+        && data.nextMapVibe is string
+        && data.nextMapVibe in ['desert', 'tundra', 'volcano', 'swamp']
+        && data.funRating is int
+        && data.funRating >= 1
+        && data.funRating <= 5
+        && data.suggestion is string
+        && data.suggestion.size() <= 400
+        && data.visibility is string
+        && data.visibility in ['public', 'private']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /surveyResponses/{responseId} {
+      // Check owner/admin before reading existing().visibility so missing own-doc lookups never dereference null
+      allow get: if isValidId(responseId) && (
+        isOwner(responseId)
+        || isAdmin()
+        || (isSignedIn() && existing().visibility == 'public')
+      );
+
+      // List enforces visibility on resource.data (no blanket client delegation)
+      allow list: if isSignedIn() && (
+        existing().visibility == 'public'
+        || existing().authorId == request.auth.uid
+        || isAdmin()
+      );
+
+      // Create: strictly one vote per verified account, doc ID == auth UID, server timestamps enforced
+      allow create: if isVerified()
+        && isValidId(responseId)
+        && responseId == request.auth.uid
+        && isValidSurveyResponse(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // Update: owner edits own vote fields only; authorId & createdAt remain immutable
+      allow update: if isVerified()
+        && isValidId(responseId)
+        && isValidSurveyResponse(incoming())
+        && isOwner(responseId)
+        && existing().authorId == request.auth.uid
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'featureVotes',
+          'favoriteMode',
+          'nextMapVibe',
+          'funRating',
+          'suggestion',
+          'visibility',
+          'updatedAt'
+        ]);
+
+      // Delete: owner can remove own vote, or verified publisher admin can moderate spam
+      allow delete: if isVerified()
+        && isValidId(responseId)
+        && (isOwner(responseId) || isAdmin());
+    }
+  }
+}

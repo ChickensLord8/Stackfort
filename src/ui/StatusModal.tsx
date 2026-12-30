@@ -1,11 +1,12 @@
 import { GamePhase, HudSnapshot } from '../types';
-import { BackArrowIcon, BrokenKeepIcon, CrownIcon, PauseIcon, PlayIcon, RestartIcon } from './Icons';
+import { BackArrowIcon, BrokenKeepIcon, CrownIcon, PauseIcon, PlayIcon, RestartIcon, ScrollVoteIcon } from './Icons';
 
 interface StatusModalProps {
   hud: HudSnapshot;
   onResume: () => void;
   onRestart: () => void;
   onTitle: () => void;
+  onOpenSurvey: () => void;
 }
 
 function formatDuration(sec: number): string {
@@ -14,7 +15,7 @@ function formatDuration(sec: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-export function StatusModal({ hud, onResume, onRestart, onTitle }: StatusModalProps) {
+export function StatusModal({ hud, onResume, onRestart, onTitle, onOpenSurvey }: StatusModalProps) {
   const isPause = hud.phase === GamePhase.Paused;
   const isVictory = hud.phase === GamePhase.Victory;
 
@@ -105,6 +106,17 @@ export function StatusModal({ hud, onResume, onRestart, onTitle }: StatusModalPr
               <span>Title</span>
             </button>
           </div>
+
+          {!isPause && (
+            <button
+              type="button"
+              onClick={onOpenSurvey}
+              className="mt-0.5 cursor-pointer flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-[#e6b85c]/45 bg-[#201911]/85 py-1.5 text-xs font-bold text-[#f7e2a8] transition-colors hover:border-[#fde047] hover:bg-[#3a2c16]"
+            >
+              <ScrollVoteIcon className="w-4 h-4 shrink-0" />
+              <span>What should we add next? Vote</span>
+            </button>
+          )}
         </div>
       </div>
     </div>

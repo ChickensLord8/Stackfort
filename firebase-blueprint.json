@@ -1,0 +1,90 @@
+{
+  "entities": {
+    "SurveyResponse": {
+      "title": "SurveyResponse",
+      "description": "A single player's verified roadmap survey vote and feature suggestion for Stackfort. Contains zero PII (no email or phone).",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the submitting player; must match the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 28,
+          "description": "Public nickname chosen by the player for the community idea board."
+        },
+        "featureVotes": {
+          "type": "array",
+          "description": "1 to 3 selected feature wishes from the fixed roadmap allowlist.",
+          "enum": [
+            "new_towers",
+            "new_maps",
+            "hero_units",
+            "new_enemies",
+            "coop_mode",
+            "ranked_lb",
+            "map_editor",
+            "endless_mode"
+          ]
+        },
+        "favoriteMode": {
+          "type": "string",
+          "enum": ["solo", "defender", "attacker", "spectator"],
+          "description": "Player's favorite way to play Stackfort."
+        },
+        "nextMapVibe": {
+          "type": "string",
+          "enum": ["desert", "tundra", "volcano", "swamp"],
+          "description": "Preferred biome theme for the next arena map."
+        },
+        "funRating": {
+          "type": "integer",
+          "description": "Fun rating from 1 (Needs Work) to 5 (Masterpiece)."
+        },
+        "suggestion": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Optional free-text feature request or twist idea."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "private"],
+          "description": "Controls whether the response is shown on the community results wall or only to the creator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp recorded on initial submission (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp recorded on latest update."
+        }
+      },
+      "required": [
+        "authorId",
+        "displayName",
+        "featureVotes",
+        "favoriteMode",
+        "nextMapVibe",
+        "funRating",
+        "suggestion",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/surveyResponses/{responseId}": {
+      "schema": { "$ref": "#/entities/SurveyResponse" },
+      "description": "Stores verified player feature votes and suggestions (one document per player UID)."
+    }
+  }
+}
