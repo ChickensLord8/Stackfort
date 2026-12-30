@@ -9,9 +9,17 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
     font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
     background-color: #1d688b;
     color: #f5eedc;
+  }
+
+  button:focus-visible,
+  input:focus-visible {
+    outline: 2px solid #fde047;
+    outline-offset: 2px;
   }
 }
 
@@ -25,37 +33,64 @@
 
 .hud-stroke {
   paint-order: stroke fill;
-  text-shadow: 0 2px 0 rgba(16, 14, 11, 0.9), 0 0 8px rgba(16, 14, 11, 0.45);
+  text-shadow:
+    0 2px 0 rgba(16, 14, 11, 0.92),
+    0 0 10px rgba(16, 14, 11, 0.5);
 }
 
+/* Safe-area padding helper for notched phones & tablets */
+.safe-hud {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+  padding-right: max(0.5rem, env(safe-area-inset-right));
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  padding-left: max(0.5rem, env(safe-area-inset-left));
+}
+
+@media (min-width: 640px) {
+  .safe-hud {
+    padding-top: max(0.625rem, env(safe-area-inset-top));
+    padding-right: max(0.75rem, env(safe-area-inset-right));
+    padding-bottom: max(0.625rem, env(safe-area-inset-bottom));
+    padding-left: max(0.75rem, env(safe-area-inset-left));
+  }
+}
+
+/* Tactile wood-and-brass command surface */
 .panel-wood {
-  background: linear-gradient(180deg, rgba(38, 32, 24, 0.94) 0%, rgba(25, 21, 16, 0.95) 100%);
-  border: 1.5px solid rgba(154, 125, 82, 0.62);
+  background: linear-gradient(180deg, rgba(40, 33, 24, 0.95) 0%, rgba(24, 20, 15, 0.96) 100%);
+  border: 1.5px solid rgba(166, 134, 86, 0.58);
   box-shadow:
-    0 6px 18px rgba(0, 0, 0, 0.44),
-    0 1px 0 rgba(0, 0, 0, 0.6),
-    inset 0 1px 0 rgba(255, 238, 198, 0.16);
+    0 8px 22px rgba(0, 0, 0, 0.46),
+    0 1px 0 rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 240, 204, 0.17),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.42);
+}
+
+.panel-recess {
+  background: rgba(16, 13, 9, 0.72);
+  border: 1px solid rgba(132, 108, 74, 0.3);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
 }
 
 .keycap {
-  background: rgba(18, 15, 11, 0.85);
-  border: 1px solid rgba(168, 140, 96, 0.5);
-  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.65);
+  background: linear-gradient(180deg, rgba(34, 28, 20, 0.95) 0%, rgba(16, 13, 9, 0.95) 100%);
+  border: 1px solid rgba(182, 150, 100, 0.5);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.7);
 }
 
 .btn-brass {
-  background: linear-gradient(180deg, #f0c059 0%, #c88d25 100%);
-  color: #1c150c;
+  background: linear-gradient(180deg, #f3c662 0%, #c78b22 100%);
+  color: #1c1409;
   border: 1.5px solid #593b0b;
   box-shadow:
     0 2.5px 0 #4a3109,
     0 6px 14px rgba(0, 0, 0, 0.36),
-    inset 0 1px 0 rgba(255, 246, 208, 0.72);
-  transition: transform 120ms ease, filter 120ms ease;
+    inset 0 1px 0 rgba(255, 248, 214, 0.78);
+  transition: transform 130ms cubic-bezier(0.16, 1, 0.3, 1), filter 130ms ease;
 }
 
 .btn-brass:hover:not(:disabled) {
-  background: linear-gradient(180deg, #f6cc6c 0%, #d89b2d 100%);
+  background: linear-gradient(180deg, #f8d274 0%, #d89b2d 100%);
   filter: brightness(1.03);
 }
 
@@ -70,25 +105,122 @@
 .btn-brass-pulse {
   box-shadow:
     0 2.5px 0 #4a3109,
-    0 0 0 2px rgba(250, 212, 108, 0.45),
+    0 0 0 2px rgba(250, 212, 108, 0.48),
     0 6px 18px rgba(245, 190, 70, 0.34),
     inset 0 1px 0 rgba(255, 246, 208, 0.78);
 }
 
+.btn-ember {
+  background: linear-gradient(180deg, #ea6f2d 0%, #b53f16 100%);
+  color: #fff6ed;
+  border: 1.5px solid #571b08;
+  box-shadow:
+    0 2.5px 0 #451506,
+    0 6px 14px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 218, 186, 0.45);
+  transition: transform 130ms cubic-bezier(0.16, 1, 0.3, 1), filter 130ms ease;
+}
+
+.btn-ember:hover:not(:disabled) {
+  background: linear-gradient(180deg, #f4803d 0%, #c9481a 100%);
+}
+
+.btn-ember:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #451506;
+}
+
+.btn-royal {
+  background: linear-gradient(180deg, #3b72c4 0%, #234c8f 100%);
+  color: #eef5ff;
+  border: 1.5px solid #132b54;
+  box-shadow:
+    0 2.5px 0 #0f2142,
+    0 6px 14px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(196, 224, 255, 0.45);
+  transition: transform 130ms cubic-bezier(0.16, 1, 0.3, 1), filter 130ms ease;
+}
+
+.btn-royal:hover:not(:disabled) {
+  background: linear-gradient(180deg, #4b83d6 0%, #2b59a3 100%);
+}
+
+.btn-royal:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #0f2142;
+}
+
 .btn-slate {
-  background: linear-gradient(180deg, rgba(54, 47, 38, 0.94) 0%, rgba(36, 31, 25, 0.96) 100%);
+  background: linear-gradient(180deg, rgba(58, 49, 39, 0.95) 0%, rgba(36, 31, 24, 0.97) 100%);
   color: #f5eedc;
-  border: 1.5px solid rgba(154, 132, 98, 0.48);
-  box-shadow: 0 2px 0 rgba(14, 12, 9, 0.85), inset 0 1px 0 rgba(255, 240, 205, 0.1);
-  transition: transform 110ms ease, border-color 110ms ease, background 110ms ease;
+  border: 1.5px solid rgba(162, 136, 98, 0.48);
+  box-shadow:
+    0 2px 0 rgba(14, 12, 9, 0.85),
+    inset 0 1px 0 rgba(255, 240, 205, 0.12);
+  transition:
+    transform 120ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 120ms ease,
+    background 120ms ease;
 }
 
 .btn-slate:hover:not(:disabled) {
-  background: linear-gradient(180deg, rgba(68, 59, 48, 0.96) 0%, rgba(46, 40, 32, 0.98) 100%);
-  border-color: rgba(235, 190, 96, 0.7);
+  background: linear-gradient(180deg, rgba(72, 62, 50, 0.97) 0%, rgba(46, 40, 32, 0.98) 100%);
+  border-color: rgba(235, 190, 96, 0.72);
 }
 
 .btn-slate:active:not(:disabled) {
   transform: translateY(1px);
   box-shadow: 0 1px 0 rgba(14, 12, 9, 0.85);
+}
+
+/* Compositor-only entrance motion */
+@keyframes modal-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes toast-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-modal-in {
+  animation: modal-rise-in 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-toast-in {
+  animation: toast-pop-in 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Subtle horizontal scrollbar suppression for narrow touch strips */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-modal-in,
+  .animate-toast-in {
+    animation: none;
+  }
+  .btn-brass,
+  .btn-ember,
+  .btn-royal,
+  .btn-slate {
+    transition: none;
+  }
 }

@@ -1,4 +1,4 @@
-import { ShieldIcon, SwordFlameIcon } from './Icons';
+import { CrownIcon, ShieldIcon, SwordFlameIcon, UsersIcon } from './Icons';
 
 interface TitleOverlayProps {
   onStartSolo: () => void;
@@ -8,45 +8,54 @@ interface TitleOverlayProps {
 
 export function TitleOverlay({ onStartSolo, onOpenMultiplayer, bestWave }: TitleOverlayProps) {
   return (
-    <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-6 md:p-10">
+    <div className="pointer-events-none safe-hud fixed inset-0 z-20 flex flex-col justify-between overflow-y-auto p-5 sm:p-8 md:p-10">
       {/* Subtle contrast scrim without backdrop-filter */}
       <div
         className="pointer-events-none fixed inset-0 -z-10"
         style={{
           background:
-            'radial-gradient(ellipse 68% 56% at 50% 42%, rgba(20, 26, 17, 0.72) 0%, rgba(16, 22, 14, 0.42) 55%, rgba(12, 22, 26, 0.25) 100%)',
+            'radial-gradient(ellipse 72% 60% at 50% 42%, rgba(18, 24, 16, 0.76) 0%, rgba(14, 21, 14, 0.44) 56%, rgba(10, 22, 28, 0.24) 100%)',
         }}
       />
 
-      <div />
+      <div className="h-2 sm:h-4 shrink-0" />
 
       {/* Centered crest lockup + Multiplayer & Solo CTAs */}
-      <div className="pointer-events-auto mx-auto flex flex-col items-center text-center">
+      <div className="pointer-events-auto mx-auto my-auto flex w-full max-w-[560px] flex-col items-center text-center animate-modal-in">
         <svg
-          viewBox="0 0 460 116"
-          className="w-[320px] sm:w-[440px] md:w-[500px] drop-shadow-[0_10px_22px_rgba(0,0,0,0.65)]"
+          viewBox="0 0 460 120"
+          className="w-[290px] sm:w-[420px] md:w-[490px] drop-shadow-[0_12px_24px_rgba(0,0,0,0.68)]"
           role="img"
           aria-label="Stackfort"
         >
-          <g transform="translate(230, 22)">
-            <rect x="-44" y="-6" width="88" height="16" rx="2" fill="#8f897e" stroke="#1b1610" strokeWidth="2.5" />
-            <rect x="-44" y="-15" width="16" height="11" fill="#a8a194" stroke="#1b1610" strokeWidth="2.5" />
-            <rect x="-8" y="-18" width="16" height="14" fill="#d9a643" stroke="#1b1610" strokeWidth="2.5" />
-            <rect x="28" y="-15" width="16" height="11" fill="#a8a194" stroke="#1b1610" strokeWidth="2.5" />
-            <rect x="-3" y="-29" width="6" height="12" fill="#473624" stroke="#1b1610" strokeWidth="1.8" />
-            <path d="M3,-28 L19,-23 L3,-18 Z" fill="#2563eb" stroke="#1b1610" strokeWidth="1.5" strokeLinejoin="round" />
+          <defs>
+            <linearGradient id="sf-title-gold" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#fff7d6" />
+              <stop offset="55%" stopColor="#f5e1a8" />
+              <stop offset="100%" stopColor="#d9aa4a" />
+            </linearGradient>
+          </defs>
+          {/* Miniature stacked citadel crest */}
+          <g transform="translate(230, 24)">
+            <rect x="-48" y="-5" width="96" height="17" rx="2.5" fill="#7d766b" stroke="#1b1610" strokeWidth="2.5" />
+            <rect x="-48" y="-15" width="18" height="12" rx="1" fill="#a8a092" stroke="#1b1610" strokeWidth="2.5" />
+            <rect x="-11" y="-20" width="22" height="16" rx="1.2" fill="#e5b145" stroke="#1b1610" strokeWidth="2.5" />
+            <rect x="30" y="-15" width="18" height="12" rx="1" fill="#a8a092" stroke="#1b1610" strokeWidth="2.5" />
+            <rect x="-2.5" y="-32" width="5" height="13" fill="#473624" stroke="#1b1610" strokeWidth="1.8" />
+            <path d="M2.5,-31 L21,-25.5 L2.5,-20 Z" fill="#3b82f6" stroke="#122138" strokeWidth="1.7" strokeLinejoin="round" />
+            <path d="M2.5,-27.5 L15,-25.5" stroke="#fde047" strokeWidth="1.6" strokeLinecap="round" />
           </g>
 
           <text
             x="230"
-            y="95"
+            y="97"
             textAnchor="middle"
             fontFamily="'Barlow Condensed', system-ui, sans-serif"
             fontWeight="800"
             fontSize="82"
             letterSpacing="6"
-            fill="#1f170f"
-            stroke="#1f170f"
+            fill="#1b140d"
+            stroke="#1b140d"
             strokeWidth="12"
             strokeLinejoin="round"
           >
@@ -54,31 +63,31 @@ export function TitleOverlay({ onStartSolo, onOpenMultiplayer, bestWave }: Title
           </text>
           <text
             x="230"
-            y="91"
+            y="93"
             textAnchor="middle"
             fontFamily="'Barlow Condensed', system-ui, sans-serif"
             fontWeight="800"
             fontSize="82"
             letterSpacing="6"
-            fill="#f5e6bf"
+            fill="url(#sf-title-gold)"
           >
             STACKFORT
           </text>
-          <rect x="92" y="102" width="276" height="5" rx="2.5" fill="#d9a13b" stroke="#291d08" strokeWidth="1.6" />
+          <rect x="86" y="104" width="288" height="5" rx="2.5" fill="#d9a13b" stroke="#291d08" strokeWidth="1.6" />
         </svg>
 
-        <p className="mt-2 text-sm sm:text-base font-medium tracking-wide text-[#f0e5cb] hud-stroke">
-          1v1 Defense vs Offense · Sprite-Stacked Maze TD
+        <p className="mt-2.5 max-w-md text-sm sm:text-base font-medium tracking-wide text-[#f2e8cf] hud-stroke">
+          Sprite-stacked maze defense · Build fortresses or lead the siege
         </p>
 
-        <div className="mt-7 flex flex-col sm:flex-row items-center gap-3">
+        <div className="mt-6 sm:mt-7 flex w-full max-w-[300px] sm:max-w-none flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
           <button
             type="button"
             data-mp="true"
             onClick={onOpenMultiplayer}
-            className="btn-brass cursor-pointer flex items-center justify-center gap-2 rounded-lg px-7 py-3.5 font-display text-2xl font-extrabold tracking-wider uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fde047]"
+            className="btn-brass cursor-pointer flex min-h-[52px] items-center justify-center gap-2.5 rounded-lg px-7 py-3 font-display text-2xl font-extrabold tracking-wider uppercase whitespace-nowrap"
           >
-            <SwordFlameIcon className="w-5 h-5" />
+            <UsersIcon className="w-6 h-6 shrink-0" />
             <span>1v1 Multiplayer</span>
           </button>
 
@@ -86,22 +95,32 @@ export function TitleOverlay({ onStartSolo, onOpenMultiplayer, bestWave }: Title
             type="button"
             data-start="true"
             onClick={onStartSolo}
-            className="btn-slate cursor-pointer flex items-center justify-center gap-2 rounded-lg px-7 py-3.5 font-display text-2xl font-bold tracking-wider uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fde047]"
+            className="btn-slate cursor-pointer flex min-h-[52px] items-center justify-center gap-2.5 rounded-lg px-7 py-3 font-display text-2xl font-bold tracking-wider uppercase whitespace-nowrap"
           >
-            <ShieldIcon className="w-5 h-5" />
+            <ShieldIcon className="w-6 h-6 shrink-0" />
             <span>Play Solo</span>
           </button>
         </div>
 
         {bestWave > 0 && (
-          <div className="mt-3 text-xs font-medium tracking-wide text-[#f2dfb0] hud-stroke tabular-nums">
-            Solo Best Wave: {bestWave}
+          <div className="mt-4 flex items-center justify-center gap-1.5 text-xs font-semibold tracking-wide text-[#f7e2a8] hud-stroke tabular-nums">
+            <CrownIcon className="w-4 h-4 shrink-0" />
+            <span>Solo best · Wave {bestWave}</span>
           </div>
         )}
       </div>
 
-      <div className="mx-auto text-center text-xs sm:text-sm font-medium tracking-wide text-[#ede2c8]/90 hud-stroke">
-        Defender builds mazes &amp; Arrow Rain (Q) · Attacker sends waves for income &amp; Warhorn Haste (Q)
+      {/* Unboxed quiet controls legend */}
+      <div className="mx-auto mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-center text-xs sm:text-sm font-medium tracking-wide text-[#efe4cb]/92 hud-stroke shrink-0">
+        <span className="inline-flex items-center gap-1.5">
+          <ShieldIcon className="w-4 h-4 shrink-0" />
+          <span>Defender: maze towers &amp; Arrow Rain (Q)</span>
+        </span>
+        <span aria-hidden="true" className="hidden sm:inline opacity-60">·</span>
+        <span className="inline-flex items-center gap-1.5">
+          <SwordFlameIcon className="w-4 h-4 shrink-0" />
+          <span>Attacker: send waves &amp; Warhorn Haste (Q)</span>
+        </span>
       </div>
     </div>
   );

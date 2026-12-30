@@ -1,16 +1,30 @@
 import { TowerType } from '../types';
 
+/**
+ * Custom-crafted Stackfort UI icon suite.
+ * Hand-drawn beveled medieval-voxel SVG emblems matching the sprite-stacked world palette.
+ */
+
 export function HeartIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id="sf-heart-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#ff6b61" />
+          <stop offset="55%" stopColor="#dc3830" />
+          <stop offset="100%" stopColor="#941d19" />
+        </linearGradient>
+      </defs>
       <path
-        d="M12 21s-7.5-4.7-9.6-9.1C.8 8.5 2.7 4.5 6.8 4.5c2.1 0 3.7 1.1 5.2 2.9 1.5-1.8 3.1-2.9 5.2-2.9 4.1 0 6 4 4.4 7.4C19.5 16.3 12 21 12 21z"
-        fill="#df4b42"
-        stroke="#221412"
-        strokeWidth="2"
+        d="M12 21.2s-7.9-4.9-9.9-9.6C.8 8.3 2.8 4.2 7 4.2c2.1 0 3.7 1.1 5 2.8 1.3-1.7 2.9-2.8 5-2.8 4.2 0 6.2 4.1 4.9 7.4-2 4.7-9.9 9.6-9.9 9.6z"
+        fill="url(#sf-heart-grad)"
+        stroke="#221210"
+        strokeWidth="1.9"
         strokeLinejoin="round"
       />
-      <path d="M6.8 7.6c-1.4 0-2.3 1-2.3 2.4" fill="none" stroke="#ffaca6" strokeWidth="1.6" strokeLinecap="round" />
+      {/* Faceted crystal sheen */}
+      <path d="M7.2 6.8c-1.8 0-3 1.4-2.8 3.2" fill="none" stroke="#ffd4cf" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M12 18.2l-4.5-3.4c2.1.4 3.4-.3 4.5-1.5 1.1 1.2 2.4 1.9 4.5 1.5L12 18.2z" fill="#7c1512" opacity="0.32" />
     </svg>
   );
 }
@@ -18,9 +32,56 @@ export function HeartIcon({ className = 'w-5 h-5' }: { className?: string }) {
 export function CoinIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <circle cx="12" cy="12" r="9" fill="#eab94c" stroke="#3b2607" strokeWidth="2" />
-      <circle cx="12" cy="12" r="6" fill="#d49622" stroke="#f8de88" strokeWidth="1.2" />
-      <path d="M12 8.2v7.6M10 10.2h3.5a1.5 1.5 0 0 1 0 3H10.5a1.5 1.5 0 0 0 0 3H14" fill="none" stroke="#fff4c4" strokeWidth="1.6" strokeLinecap="round" />
+      <defs>
+        <linearGradient id="sf-coin-rim" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#ffe794" />
+          <stop offset="50%" stopColor="#e5a935" />
+          <stop offset="100%" stopColor="#9c6710" />
+        </linearGradient>
+        <linearGradient id="sf-coin-face" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#d4931d" />
+          <stop offset="100%" stopColor="#f5c64f" />
+        </linearGradient>
+      </defs>
+      {/* Subtle 3D rim edge */}
+      <ellipse cx="12" cy="13" rx="9.2" ry="8.8" fill="#7a4e08" stroke="#2d1b04" strokeWidth="1.6" />
+      <circle cx="12" cy="11.4" r="8.8" fill="url(#sf-coin-rim)" stroke="#2d1b04" strokeWidth="1.7" />
+      <circle cx="12" cy="11.4" r="6" fill="url(#sf-coin-face)" stroke="#fff0b3" strokeWidth="1" />
+      {/* Crown notch crest */}
+      <path
+        d="M8.7 13.3l.7-3.8 2.6 1.9 2.6-1.9.7 3.8H8.7z"
+        fill="#fff3bd"
+        stroke="#784d08"
+        strokeWidth="0.9"
+        strokeLinejoin="round"
+      />
+      <path d="M7.5 6.8a7 7 0 0 1 5.2-1.8" fill="none" stroke="#fffbe0" strokeWidth="1.2" strokeLinecap="round" opacity="0.85" />
+    </svg>
+  );
+}
+
+export function EssenceIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id="sf-ess-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#fff099" />
+          <stop offset="45%" stopColor="#ff882e" />
+          <stop offset="100%" stopColor="#b82c12" />
+        </linearGradient>
+      </defs>
+      {/* Outer iron cradle prongs */}
+      <path d="M6.5 14.5L3.5 12l3.8-1M17.5 14.5l3-2.5-3.8-1" stroke="#2d1912" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      {/* Faceted blazing shard */}
+      <polygon
+        points="12,2 20,11.6 12,21.6 4,11.6"
+        fill="url(#sf-ess-grad)"
+        stroke="#2b0f06"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <polygon points="12,4.5 16.2,11.4 12,17.8 12,4.5" fill="#9c240f" opacity="0.32" />
+      <polygon points="12,5.6 15.2,11.2 12,15.2 8.8,11.2" fill="#fff2ab" opacity="0.9" />
     </svg>
   );
 }
@@ -28,70 +89,348 @@ export function CoinIcon({ className = 'w-5 h-5' }: { className?: string }) {
 export function WaveHornIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id="sf-horn-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#fde08a" />
+          <stop offset="55%" stopColor="#d49334" />
+          <stop offset="100%" stopColor="#855110" />
+        </linearGradient>
+      </defs>
+      {/* Curved battle horn */}
       <path
-        d="M4 13.5l12.5-6v9L4 13.5z"
-        fill="#d9a148"
-        stroke="#2b1e0a"
-        strokeWidth="1.8"
+        d="M3.5 14.5c3.5 0 7.5-1.6 11.8-6.4v10c-4.3-2.4-8.3-2.4-11.8-2.2v-1.4z"
+        fill="url(#sf-horn-grad)"
+        stroke="#291907"
+        strokeWidth="1.7"
         strokeLinejoin="round"
       />
-      <path d="M16.5 7.5c2 0 3.5 2 3.5 4.5s-1.5 4.5-3.5 4.5" fill="none" stroke="#f5dca0" strokeWidth="2" strokeLinecap="round" />
-      <rect x="3" y="12.2" width="3" height="2.6" rx="1" fill="#705121" stroke="#2b1e0a" strokeWidth="1.2" />
+      {/* Brass bell rim */}
+      <ellipse cx="16.2" cy="13.1" rx="2.1" ry="5.1" fill="#4f2f0b" stroke="#291907" strokeWidth="1.5" />
+      <ellipse cx="16.5" cy="13.1" rx="1.1" ry="3.3" fill="#291605" />
+      {/* Leather grip wraps */}
+      <path d="M6.8 13.7v2.6M8.8 13.1v3.2" stroke="#573114" strokeWidth="1.4" strokeLinecap="round" />
+      {/* Sound blast arcs */}
+      <path d="M19.6 9.8a4.8 4.8 0 0 1 0 6.6M21.4 7.8a7.4 7.4 0 0 1 0 10.6" fill="none" stroke="#fde68a" strokeWidth="1.5" strokeLinecap="round" />
     </svg>
   );
 }
 
-export function RouteIcon({ className = 'w-4 h-4' }: { className?: string }) {
+export function RouteIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <path d="M4 18h5a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h10" fill="none" stroke="#f9e39e" strokeWidth="2.4" strokeLinecap="round" strokeDasharray="3.5 3.5" />
-      <circle cx="4" cy="18" r="2.2" fill="#f97316" />
-      <circle cx="19" cy="6" r="2.5" fill="#60a5fa" />
+      <path
+        d="M4.5 18.5h6a3 3 0 0 0 0-6H9.5a3 3 0 0 1 0-6H17"
+        fill="none"
+        stroke="#22190f"
+        strokeWidth="4.6"
+        strokeLinecap="round"
+      />
+      <path
+        d="M4.5 18.5h6a3 3 0 0 0 0-6H9.5a3 3 0 0 1 0-6H17"
+        fill="none"
+        stroke="#f9e39e"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        strokeDasharray="3.2 2.8"
+      />
+      {/* Spawn portal dot */}
+      <circle cx="4.5" cy="18.5" r="3" fill="#f97316" stroke="#2a1106" strokeWidth="1.4" />
+      {/* Keep flag endpoint */}
+      <line x1="18.5" y1="3.5" x2="18.5" y2="10.2" stroke="#d9c3a3" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M18.5 3.8l4.2 1.8-4.2 1.8z" fill="#3b82f6" stroke="#13223b" strokeWidth="1" strokeLinejoin="round" />
     </svg>
   );
 }
 
+export function ClockIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id="sf-sand" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#fde68a" />
+          <stop offset="100%" stopColor="#d98e26" />
+        </linearGradient>
+      </defs>
+      {/* Brass top & bottom plates */}
+      <rect x="6" y="2.5" width="12" height="2.8" rx="1.2" fill="#e0a943" stroke="#2c1b06" strokeWidth="1.5" />
+      <rect x="6" y="18.7" width="12" height="2.8" rx="1.2" fill="#e0a943" stroke="#2c1b06" strokeWidth="1.5" />
+      {/* Glass body */}
+      <path
+        d="M7.5 5.3c0 4 2.5 5.2 4.5 6.7 2 1.5 4.5 2.7 4.5 6.7h-9c0-4 2.5-5.2 4.5-6.7 2-1.5 4.5-2.7 4.5-6.7h-9z"
+        fill="#cdefff"
+        fillOpacity="0.28"
+        stroke="#2c1b06"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      {/* Upper & lower sand cones */}
+      <path d="M9 7.8h6L12 11.4 9 7.8z" fill="url(#sf-sand)" />
+      <path d="M8.6 18.2l3.4-3.3 3.4 3.3H8.6z" fill="url(#sf-sand)" />
+      <line x1="12" y1="11.4" x2="12" y2="15" stroke="#fde047" strokeWidth="1.2" />
+    </svg>
+  );
+}
+
+export function UnitsIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      {/* Crossed spears + war helmet silhouette */}
+      <path d="M4.5 4.5l15 15M19.5 4.5l-15 15" stroke="#b8c1cc" strokeWidth="2" strokeLinecap="round" />
+      <path d="M3.5 3.5l3.5 1.4-2.1 2.1zM20.5 3.5l-3.5 1.4 2.1 2.1z" fill="#e2e8f0" stroke="#1e242b" strokeWidth="0.9" />
+      <path
+        d="M12 6.5a5 5 0 0 1 5 5v3.5l-5 2.5-5-2.5V11.5a5 5 0 0 1 5-5z"
+        fill="#c95b34"
+        stroke="#241008"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <rect x="9" y="11" width="6" height="2" rx="0.8" fill="#fde047" />
+    </svg>
+  );
+}
+
+export function ShieldIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id="sf-shield-blue" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#60a5fa" />
+          <stop offset="52%" stopColor="#2563eb" />
+          <stop offset="100%" stopColor="#1e3a8a" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M12 2.4l8.2 3.2v6c0 5.3-3.5 8.8-8.2 10.2-4.7-1.4-8.2-4.9-8.2-10.2v-6L12 2.4z"
+        fill="url(#sf-shield-blue)"
+        stroke="#101d36"
+        strokeWidth="1.9"
+        strokeLinejoin="round"
+      />
+      {/* Inner rim */}
+      <path
+        d="M12 4.6l6 2.3v4.6c0 3.9-2.5 6.6-6 7.8-3.5-1.2-6-3.9-6-7.8V6.9l6-2.3z"
+        fill="none"
+        stroke="#93c5fd"
+        strokeWidth="0.9"
+        opacity="0.7"
+      />
+      {/* Brass heraldic crossboss */}
+      <path d="M12 6v12.2M7.6 10.6h8.8" stroke="#facc15" strokeWidth="2.3" strokeLinecap="round" />
+      <circle cx="12" cy="10.6" r="1.8" fill="#fff3b0" stroke="#7a4c08" strokeWidth="0.9" />
+    </svg>
+  );
+}
+
+export function SwordFlameIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id="sf-blade-grad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#f8fafc" />
+          <stop offset="60%" stopColor="#cbd5e1" />
+          <stop offset="100%" stopColor="#64748b" />
+        </linearGradient>
+        <linearGradient id="sf-fire-wrap" x1="0" y1="1" x2="1" y2="0">
+          <stop offset="0%" stopColor="#dc2626" />
+          <stop offset="55%" stopColor="#f97316" />
+          <stop offset="100%" stopColor="#fde047" />
+        </linearGradient>
+      </defs>
+      {/* Flame halo behind blade */}
+      <path
+        d="M9.5 14.5C7 10 9.5 6 13 4.2c.6 1.8 1.5 2.4 2.5 1.8-.3-1.7.8-3 2.5-3.6 1.2 3.2 1.2 6.8-1 9.5-1.5 1.8-4.1 2.7-7.5 2.6z"
+        fill="url(#sf-fire-wrap)"
+        stroke="#361005"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+      {/* Diagonal broadsword */}
+      <path
+        d="M7.5 16.5l10.2-10.8 2.4-.8-.8 2.4L8.6 17.6z"
+        fill="url(#sf-blade-grad)"
+        stroke="#1e1b18"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+      {/* Brass crossguard & pommel */}
+      <path d="M5.2 13.6l5.2 5.2" stroke="#eab308" strokeWidth="2.8" strokeLinecap="round" />
+      <path d="M6.8 17.2l-2.7 2.7" stroke="#633519" strokeWidth="2.8" strokeLinecap="round" />
+      <circle cx="3.8" cy="20.2" r="1.6" fill="#facc15" stroke="#2d1904" strokeWidth="1" />
+    </svg>
+  );
+}
+
+export function BarrageIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      {/* Ground target impact ring */}
+      <ellipse cx="12" cy="18.2" rx="8.4" ry="3.2" fill="#f97316" fillOpacity="0.26" stroke="#fb923c" strokeWidth="1.5" strokeDasharray="2.5 2" />
+      <ellipse cx="12" cy="18.2" rx="4.2" ry="1.5" fill="#fde047" fillOpacity="0.7" />
+      {/* Three falling flaming arrows */}
+      <g stroke="#291206" strokeWidth="1.1" strokeLinejoin="round">
+        <path d="M4.5 3.5l5.5 12" stroke="#fde68a" strokeWidth="2" strokeLinecap="round" />
+        <polygon points="10.8,17.2 7.4,14.8 10.6,13.6" fill="#f97316" />
+        <path d="M10.5 2l3.8 13.5" stroke="#fde68a" strokeWidth="2.2" strokeLinecap="round" />
+        <polygon points="14.7,17.3 11.7,14.6 15.1,13.7" fill="#ef4444" />
+        <path d="M16.8 3.2l1.2 11.8" stroke="#fde68a" strokeWidth="2" strokeLinecap="round" />
+        <polygon points="18.1,16.8 15.8,13.9 19.2,13.6" fill="#f97316" />
+      </g>
+      <circle cx="5.2" cy="4.2" r="1.6" fill="#fb923c" />
+      <circle cx="10.9" cy="2.8" r="1.7" fill="#fde047" />
+      <circle cx="16.9" cy="4" r="1.5" fill="#fb923c" />
+    </svg>
+  );
+}
+
+/** Isometric 2.5D miniature dioramas matching Stackfort's sprite-stacked towers */
 export function TowerIcon({ type, className = 'w-9 h-9' }: { type: TowerType; className?: string }) {
   if (type === TowerType.Archer) {
     return (
-      <svg viewBox="0 0 36 36" className={className} aria-hidden="true">
-        {/* Stacked stone & wood tower silhouette */}
-        <rect x="8" y="23" width="20" height="8" rx="2" fill="#6e685d" stroke="#1e1914" strokeWidth="1.8" />
-        <rect x="10" y="14" width="16" height="11" rx="1.5" fill="#9c6639" stroke="#1e1914" strokeWidth="1.8" />
-        <rect x="7" y="11" width="22" height="5" rx="1.5" fill="#b8503b" stroke="#1e1914" strokeWidth="1.8" />
-        {/* Crossbow turret */}
-        <path d="M9 9.5c4-3.5 14-3.5 18 0" fill="none" stroke="#e6b85c" strokeWidth="2.6" strokeLinecap="round" />
-        <line x1="18" y1="5" x2="18" y2="14" stroke="#f8eed4" strokeWidth="2" strokeLinecap="round" />
+      <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
+        {/* Ground shadow */}
+        <ellipse cx="20" cy="33.5" rx="13" ry="4" fill="#100c08" opacity="0.55" />
+        {/* Stepped stone plinth */}
+        <path d="M9 27l11 5.5L31 27v4.5L20 36.5 9 31.5z" fill="#6b665d" stroke="#1b1610" strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M20 32.5L31 27v4.5L20 36.5z" fill="#4f4b44" stroke="#1b1610" strokeWidth="1.4" strokeLinejoin="round" />
+        {/* Timber watch body */}
+        <path d="M11 18l9 4.5L29 18v9.5L20 32l-9-4.5z" fill="#a86d3d" stroke="#1b1610" strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M20 22.5L29 18v9.5L20 32z" fill="#7d4f2b" stroke="#1b1610" strokeWidth="1.4" strokeLinejoin="round" />
+        {/* Crimson roof overhang & merlons */}
+        <path d="M7.5 15L20 8.5 32.5 15 20 21.5z" fill="#c94f3a" stroke="#1b1610" strokeWidth="1.7" strokeLinejoin="round" />
+        <path d="M7.5 15v3.2L20 24.7V21.5z" fill="#9c3828" stroke="#1b1610" strokeWidth="1.5" strokeLinejoin="round" />
+        <path d="M20 21.5v3.2l12.5-6.5V15z" fill="#78281c" stroke="#1b1610" strokeWidth="1.5" strokeLinejoin="round" />
+        {/* Rotating brass ballista */}
+        <path d="M12.5 12.2c4.5-4 11-4 15.2 0" fill="none" stroke="#f5cb6c" strokeWidth="2.8" strokeLinecap="round" />
+        <path d="M12.5 12.2l15.2 0" stroke="#fef3c7" strokeWidth="1" opacity="0.7" />
+        <line x1="20" y1="5.5" x2="20" y2="16.5" stroke="#fff7df" strokeWidth="2.1" strokeLinecap="round" />
+        <polygon points="20,4 17.5,8.2 22.5,8.2" fill="#e2e8f0" stroke="#1b1610" strokeWidth="1.1" strokeLinejoin="round" />
       </svg>
     );
   }
   if (type === TowerType.Mortar) {
     return (
-      <svg viewBox="0 0 36 36" className={className} aria-hidden="true">
-        <rect x="6" y="21" width="24" height="10" rx="3" fill="#5e5a54" stroke="#1a1816" strokeWidth="1.8" />
-        <rect x="8" y="15" width="20" height="7" rx="2" fill="#c77d46" stroke="#1a1816" strokeWidth="1.8" />
-        {/* Angled stubby brass-rimmed cannon */}
-        <path d="M13 18l8-11 7 5-8 11z" fill="#3a3d42" stroke="#141517" strokeWidth="1.8" strokeLinejoin="round" />
-        <circle cx="24" cy="9" r="3" fill="#18191c" stroke="#e6a84c" strokeWidth="1.6" />
-        <circle cx="27" cy="6" r="1.8" fill="#fb923c" />
+      <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
+        <ellipse cx="20" cy="33.5" rx="14" ry="4.2" fill="#100c08" opacity="0.58" />
+        {/* Heavy masonry octagon base */}
+        <path d="M7 24l13 6.2L33 24v6.2L20 36 7 30.2z" fill="#635f59" stroke="#171412" strokeWidth="1.7" strokeLinejoin="round" />
+        <path d="M20 30.2L33 24v6.2L20 36z" fill="#474440" stroke="#171412" strokeWidth="1.4" strokeLinejoin="round" />
+        {/* Riveted copper bastion collar */}
+        <path d="M9 19l11 5.2L31 19v5.2L20 29.4 9 24.2z" fill="#cf7d3e" stroke="#1a1410" strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M9 19l11-5.2L31 19 20 24.2z" fill="#e09455" stroke="#1a1410" strokeWidth="1.5" strokeLinejoin="round" />
+        <path d="M20 24.2L31 19v5.2L20 29.4z" fill="#9c5927" stroke="#1a1410" strokeWidth="1.4" strokeLinejoin="round" />
+        {/* Angled cast-iron mortar tube */}
+        <path d="M13 20l9-12 8.2 5.8-9 12z" fill="#3a4048" stroke="#121417" strokeWidth="1.7" strokeLinejoin="round" />
+        <path d="M15 18l8-10.6" stroke="#64707d" strokeWidth="2.2" strokeLinecap="round" opacity="0.7" />
+        {/* Gold muzzle ring & spark */}
+        <ellipse cx="26.1" cy="10.9" rx="4.2" ry="2.8" transform="rotate(35 26.1 10.9)" fill="#181a1f" stroke="#f0b64a" strokeWidth="1.9" />
+        <circle cx="30" cy="6.5" r="2.6" fill="#fb923c" />
+        <circle cx="30" cy="6.5" r="1.2" fill="#fef08a" />
       </svg>
     );
   }
   return (
-    <svg viewBox="0 0 36 36" className={className} aria-hidden="true">
-      <rect x="9" y="23" width="18" height="8" rx="2" fill="#5d6f7e" stroke="#182026" strokeWidth="1.8" />
-      <rect x="11" y="15" width="14" height="9" rx="1.5" fill="#738594" stroke="#182026" strokeWidth="1.8" />
-      {/* Floating sapphire crystal */}
-      <polygon points="18,3 25,12 18,21 11,12" fill="#5ec4e8" stroke="#163042" strokeWidth="1.8" strokeLinejoin="round" />
-      <polygon points="18,5 22,12 18,16 14,12" fill="#d8f6ff" />
+    <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
+      <ellipse cx="20" cy="33.5" rx="12.5" ry="3.8" fill="#0d1820" opacity="0.58" />
+      {/* Frosted slate plinth */}
+      <path d="M9.5 26.5l10.5 5 10.5-5v4.8L20 36 9.5 31.3z" fill="#5e7487" stroke="#131c24" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M20 31.5l10.5-5v4.8L20 36z" fill="#435566" stroke="#131c24" strokeWidth="1.4" strokeLinejoin="round" />
+      {/* Ice rim top */}
+      <path d="M10.5 25l9.5-4.4 9.5 4.4-9.5 4.4z" fill="#bfeaff" stroke="#182a38" strokeWidth="1.5" strokeLinejoin="round" />
+      {/* Orbiting frost crystal shards */}
+      <polygon points="8.5,14.5 11.2,11.5 12.2,16.5" fill="#7dd3fc" stroke="#122838" strokeWidth="1.1" strokeLinejoin="round" />
+      <polygon points="31.5,15.5 28.8,12.5 28.2,17.8" fill="#7dd3fc" stroke="#122838" strokeWidth="1.1" strokeLinejoin="round" />
+      {/* Floating sapphire spire */}
+      <polygon points="20,3 27.5,14 20,25.5 12.5,14" fill="#38bdf8" stroke="#0d2538" strokeWidth="1.7" strokeLinejoin="round" />
+      <polygon points="20,3 27.5,14 20,16" fill="#7dd3fc" />
+      <polygon points="20,16 27.5,14 20,25.5" fill="#0284c7" />
+      <polygon points="20,6 23.2,14 20,19.5 16.8,14" fill="#e0f7ff" />
     </svg>
   );
 }
 
+/** Miniature sprite-stacked invader unit portraits */
+export function EnemyUnitIcon({ type, className = 'w-9 h-9' }: { type: string; className?: string }) {
+  if (type === 'swarmer') {
+    return (
+      <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
+        <ellipse cx="18" cy="30" rx="14" ry="4" fill="#100908" opacity="0.52" />
+        {/* Back swarmer */}
+        <path d="M9 17c-1-3 1-5 3-5" stroke="#220c0a" strokeWidth="1.6" strokeLinecap="round" />
+        <ellipse cx="15" cy="23.5" rx="8.5" ry="6.2" fill="#b83226" stroke="#210b09" strokeWidth="1.7" />
+        <ellipse cx="14.5" cy="21.5" rx="5.5" ry="3.2" fill="#e05344" opacity="0.7" />
+        {/* Front swarmer */}
+        <path d="M23 12l2-4.5M29 12.5l2.5-4" stroke="#210b09" strokeWidth="1.8" strokeLinecap="round" />
+        <ellipse cx="25.5" cy="20" rx="8.5" ry="6.6" fill="#e34d3c" stroke="#210b09" strokeWidth="1.8" />
+        <ellipse cx="25" cy="17.6" rx="5" ry="2.8" fill="#ff8470" opacity="0.65" />
+        <circle cx="29" cy="18.2" r="1.8" fill="#fde047" stroke="#240c06" strokeWidth="0.8" />
+        <circle cx="23.8" cy="19.2" r="1.4" fill="#fde047" stroke="#240c06" strokeWidth="0.7" />
+      </svg>
+    );
+  }
+  if (type === 'raider') {
+    return (
+      <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
+        <ellipse cx="20" cy="33" rx="11.5" ry="3.6" fill="#100908" opacity="0.55" />
+        {/* Armored torso */}
+        <rect x="12" y="15.5" width="15" height="15.5" rx="4.5" fill="#cc5930" stroke="#241108" strokeWidth="1.8" />
+        <rect x="13.5" y="21" width="12" height="3" fill="#4f2918" />
+        {/* Helmet & plume */}
+        <path d="M19.5 4.5c4.5-.2 6.5 3.5 5 5.8-2.4.5-4.8.2-6-1.5z" fill="#ef4444" stroke="#2b0c0a" strokeWidth="1.3" strokeLinejoin="round" />
+        <circle cx="19.5" cy="13.2" r="5.6" fill="#98a2ad" stroke="#181c22" strokeWidth="1.8" />
+        <rect x="15.2" y="12" width="8.6" height="2.4" rx="1" fill="#1e242b" />
+        <circle cx="17.5" cy="13.2" r="0.9" fill="#fde047" />
+        <circle cx="21.5" cy="13.2" r="0.9" fill="#fde047" />
+        {/* Riveted brass kite shield */}
+        <path d="M23.5 16l8 2v7.2c0 3.2-2.2 5.2-4 6.2-1.8-1-4-3-4-6.2V18z" fill="#e5a93c" stroke="#261705" strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M27.5 18.4v9.6" stroke="#fff3be" strokeWidth="1.4" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (type === 'tank') {
+    return (
+      <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
+        <ellipse cx="20" cy="33.5" rx="15" ry="4" fill="#0d0f12" opacity="0.58" />
+        {/* Armored treads */}
+        <rect x="6" y="23.5" width="28" height="8" rx="4" fill="#2b3036" stroke="#101214" strokeWidth="1.8" />
+        <circle cx="12" cy="27.5" r="2.2" fill="#828e9b" />
+        <circle cx="20" cy="27.5" r="2.2" fill="#828e9b" />
+        <circle cx="28" cy="27.5" r="2.2" fill="#828e9b" />
+        {/* Sloped steel hull */}
+        <path d="M8.5 14.5h23l2.2 9.2H6.3z" fill="#5e6975" stroke="#14181c" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M9.5 16h21" stroke="#9aa5b1" strokeWidth="1.8" strokeLinecap="round" opacity="0.7" />
+        {/* Riveted cupola turret */}
+        <rect x="13" y="8.5" width="14" height="7" rx="2" fill="#7c8794" stroke="#14181c" strokeWidth="1.7" />
+        <rect x="15.5" y="10.8" width="9" height="2" rx="0.8" fill="#181c21" />
+        <circle cx="17.8" cy="11.8" r="0.8" fill="#fb923c" />
+        <circle cx="22.2" cy="11.8" r="0.8" fill="#fb923c" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
+      <ellipse cx="20" cy="34" rx="14.5" ry="4" fill="#160710" opacity="0.62" />
+      {/* Massive horned war-golem Dreadnought */}
+      <path d="M11 13.5L4.5 5l9.5 5.2M29 13.5L35.5 5 26 10.2" fill="#f59e0b" stroke="#2d1603" strokeWidth="1.7" strokeLinejoin="round" />
+      <rect x="7.5" y="12.5" width="25" height="19" rx="5" fill="#731d4c" stroke="#1e0713" strokeWidth="2" />
+      {/* Obsidian shoulder pauldrons */}
+      <path d="M5 17.5a5 5 0 0 1 6-3v7H6.5a2 2 0 0 1-1.5-4zM35 17.5a5 5 0 0 0-6-3v7h4.5a2 2 0 0 0 1.5-4z" fill="#4f1535" stroke="#1e0713" strokeWidth="1.6" />
+      {/* Gold crown band */}
+      <path d="M13 12.5l3-4 4 3 4-3 3 4" fill="#facc15" stroke="#361c04" strokeWidth="1.4" strokeLinejoin="round" />
+      {/* Glowing ember eyes & furnace jaw */}
+      <polygon points="12.5,19.5 17.5,21 15.5,23.2 12.5,21.5" fill="#fde047" />
+      <polygon points="27.5,19.5 22.5,21 24.5,23.2 27.5,21.5" fill="#fde047" />
+      <rect x="12.5" y="25.5" width="15" height="3.2" rx="1.2" fill="#1e0713" />
+      <path d="M14.5 27.1h2.5M18.8 27.1h2.4M23 27.1h2.5" stroke="#fb923c" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Utility & navigation icons crafted in Stackfort's heavy bevel stroke language */
+
 export function PlayIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
-      <path d="M7 5v14l11-7z" />
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <path d="M6.5 4.8L19.2 12 6.5 19.2z" fill="currentColor" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -99,25 +438,25 @@ export function PlayIcon({ className = 'w-4 h-4' }: { className?: string }) {
 export function PauseIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
-      <rect x="6" y="5" width="4.5" height="14" rx="1" />
-      <rect x="13.5" y="5" width="4.5" height="14" rx="1" />
+      <rect x="5.5" y="4.5" width="4.8" height="15" rx="1.4" />
+      <rect x="13.7" y="4.5" width="4.8" height="15" rx="1.4" />
     </svg>
   );
 }
 
 export function SoundIcon({ muted, className = 'w-4 h-4' }: { muted: boolean; className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor" />
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M11 4.5L5.8 8.8H3v6.4h2.8L11 19.5z" fill="currentColor" strokeLinejoin="round" />
       {muted ? (
         <>
-          <line x1="16" y1="9" x2="21" y2="15" />
-          <line x1="21" y1="9" x2="16" y2="15" />
+          <line x1="15.5" y1="8.8" x2="21" y2="15.2" stroke="#f87171" strokeWidth="2.4" />
+          <line x1="21" y1="8.8" x2="15.5" y2="15.2" stroke="#f87171" strokeWidth="2.4" />
         </>
       ) : (
         <>
-          <path d="M15.5 8.5a5 5 0 0 1 0 7" />
-          <path d="M18.8 5.5a9.5 9.5 0 0 1 0 13" />
+          <path d="M15.4 8.6a4.8 4.8 0 0 1 0 6.8" />
+          <path d="M18.6 5.6a9 9 0 0 1 0 12.8" />
         </>
       )}
     </svg>
@@ -127,120 +466,180 @@ export function SoundIcon({ muted, className = 'w-4 h-4' }: { muted: boolean; cl
 export function RestartIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-      <path d="M3 3v5h5" />
+      <path d="M3.5 12a8.5 8.5 0 1 0 2.7-6.2L3.5 8.4" />
+      <path d="M3.5 3.5v5h5" />
+    </svg>
+  );
+}
+
+export function SpeedIcon({ fast, className = 'w-4 h-4' }: { fast: boolean; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
+      <path d="M4.5 6.2L12.2 12l-7.7 5.8z" opacity={fast ? 1 : 0.9} />
+      {fast && <path d="M12.2 6.2L19.9 12l-7.7 5.8z" />}
+    </svg>
+  );
+}
+
+export function AutoWaveIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M19.5 10a7.8 7.8 0 0 0-13.8-2.8L4 9" />
+      <path d="M4 4.5V9h4.5" />
+      <path d="M4.5 14a7.8 7.8 0 0 0 13.8 2.8L20 15" />
+      <path d="M20 19.5V15h-4.5" />
     </svg>
   );
 }
 
 export function UpgradeIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12 19V6" />
-      <path d="M6 12l6-6 6 6" />
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 19.5V5.8" />
+      <path d="M5.8 11.6L12 5.4l6.2 6.2" />
+      <path d="M7.8 16.4L12 12.2l4.2 4.2" opacity="0.65" />
     </svg>
   );
 }
 
 export function SellIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="8" />
-      <path d="M12 8v8M9.5 10.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3H15" />
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="8.2" fill="currentColor" fillOpacity="0.16" />
+      <path d="M12 7.6v8.8M9.5 10.2h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3H15" />
     </svg>
   );
 }
 
-export function ShieldIcon({ className = 'w-5 h-5' }: { className?: string }) {
+export function CloseIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+      <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />
+    </svg>
+  );
+}
+
+export function LeaveDoorIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {/* Timber keep doorway arch + exit arrow */}
+      <path d="M13 4.5H7.2a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H13" />
+      <path d="M10.5 12h9.2M16.5 8.5L20 12l-3.5 3.5" />
+    </svg>
+  );
+}
+
+export function BackArrowIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M19 12H5.5M11 6l-6 6 6 6" />
+    </svg>
+  );
+}
+
+export function SwapSidesIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4.5 8.5h13.5l-3.5-3.5" stroke="#93c5fd" />
+      <path d="M19.5 15.5H6l3.5 3.5" stroke="#fdba74" />
+    </svg>
+  );
+}
+
+export function CopyLinkIcon({ copied, className = 'w-4 h-4' }: { copied?: boolean; className?: string }) {
+  return copied ? (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="#4ade80" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 12.5l4.8 4.8L19 7" />
+    </svg>
+  ) : (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="8.5" y="8" width="11" height="12.5" rx="2" fill="currentColor" fillOpacity="0.14" />
+      <path d="M15.5 8V6a2 2 0 0 0-2-2H6.5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2" />
+    </svg>
+  );
+}
+
+export function CheckReadyIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <circle cx="12" cy="12" r="9.2" fill="#22c55e" stroke="#0c2e19" strokeWidth="1.7" />
+      <path d="M7.6 12.3l3.1 3.1 5.8-6.4" fill="none" stroke="#f0fdf4" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function UsersIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <circle cx="8.5" cy="9" r="3.4" fill="#60a5fa" stroke="#13223b" strokeWidth="1.5" />
+      <path d="M2.8 19.2c.4-3.3 2.6-5.2 5.7-5.2s5.3 1.9 5.7 5.2" fill="#3b82f6" stroke="#13223b" strokeWidth="1.5" strokeLinecap="round" />
+      <circle cx="16.2" cy="9.5" r="3" fill="#fb923c" stroke="#361408" strokeWidth="1.5" />
+      <path d="M14.5 14.3c3.2.2 5.5 2 6.2 4.9" fill="#ea580c" stroke="#361408" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function CrownIcon({ className = 'w-8 h-8' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id="sf-crown-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#fef08a" />
+          <stop offset="55%" stopColor="#eab308" />
+          <stop offset="100%" stopColor="#a16207" />
+        </linearGradient>
+      </defs>
       <path
-        d="M12 3l7.5 3v5.6c0 4.9-3.2 8.2-7.5 9.4-4.3-1.2-7.5-4.5-7.5-9.4V6L12 3z"
-        fill="#3b82f6"
-        stroke="#13223b"
+        d="M4.5 22.5L3 10.5l7.5 5.2L16 6l5.5 9.7 7.5-5.2-1.5 12z"
+        fill="url(#sf-crown-grad)"
+        stroke="#362004"
         strokeWidth="2"
         strokeLinejoin="round"
       />
-      <path d="M12 6.5v11.2M8.2 10.4h7.6" stroke="#fde047" strokeWidth="2" strokeLinecap="round" />
+      <rect x="4.5" y="22.5" width="23" height="4.2" rx="1.6" fill="#ca8a04" stroke="#362004" strokeWidth="1.8" />
+      <circle cx="16" cy="18.2" r="2" fill="#3b82f6" stroke="#1e293b" strokeWidth="1" />
+      <circle cx="9.6" cy="19" r="1.4" fill="#ef4444" stroke="#2d0c0a" strokeWidth="0.9" />
+      <circle cx="22.4" cy="19" r="1.4" fill="#ef4444" stroke="#2d0c0a" strokeWidth="0.9" />
     </svg>
   );
 }
 
-export function SwordFlameIcon({ className = 'w-5 h-5' }: { className?: string }) {
+export function BrokenKeepIcon({ className = 'w-8 h-8' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+    <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
       <path
-        d="M12 2.5c2.6 3 5.5 5.6 5.5 9.8A5.5 5.5 0 0 1 12 18a5.5 5.5 0 0 1-5.5-5.7c0-2.1 1-4.1 2.2-5.4-.1 1.6.7 2.4 1.5 2.4 0-2.5.7-4.8 1.8-6.8z"
-        fill="#f97316"
-        stroke="#3b1507"
-        strokeWidth="1.8"
+        d="M6 27V11h5v4h3V8h4v6l3-3h5v16z"
+        fill="#70695f"
+        stroke="#1c1712"
+        strokeWidth="2"
         strokeLinejoin="round"
       />
-      <path
-        d="M12 10.5c1.1 1.2 2.2 2.2 2.2 3.8a2.2 2.2 0 1 1-4.4 0c0-1.6 1.1-2.6 2.2-3.8z"
-        fill="#fde047"
-      />
+      <path d="M12.5 27v-7.5a3.5 3.5 0 0 1 7 0V27" fill="#241512" stroke="#1c1712" strokeWidth="1.6" />
+      {/* Crack lightning line */}
+      <path d="M15.5 9l-2 5 3.2 2-1.8 4.2" fill="none" stroke="#f87171" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
 
-export function EssenceIcon({ className = 'w-5 h-5' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <polygon points="12,2.5 20,12 12,21.5 4,12" fill="#f97316" stroke="#361408" strokeWidth="1.8" strokeLinejoin="round" />
-      <polygon points="12,5.5 16.5,12 12,17 7.5,12" fill="#fde047" />
-    </svg>
-  );
-}
-
-export function BarrageIcon({ className = 'w-5 h-5' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" aria-hidden="true">
-      <path d="M6 4l6 11M12 3l6 11M10 13l2 4 2-4" stroke="#fb923c" />
-      <circle cx="12" cy="18.5" r="3" stroke="#fde047" strokeWidth="1.8" />
-    </svg>
-  );
-}
-
-export function EnemyUnitIcon({ type, className = 'w-8 h-8' }: { type: string; className?: string }) {
-  if (type === 'swarmer') {
+export function TargetModeIcon({ mode, className = 'w-3 h-3' }: { mode: string; className?: string }) {
+  if (mode === 'first') {
     return (
-      <svg viewBox="0 0 36 36" className={className} aria-hidden="true">
-        <ellipse cx="14" cy="21" rx="8" ry="6" fill="#c93e30" stroke="#220e0b" strokeWidth="1.8" />
-        <ellipse cx="23" cy="17" rx="7" ry="5.5" fill="#e25243" stroke="#220e0b" strokeWidth="1.8" />
-        <circle cx="26" cy="15.5" r="1.4" fill="#fde047" />
-        <path d="M19 12l2-4M25 12l2-4" stroke="#220e0b" strokeWidth="1.6" strokeLinecap="round" />
+      <svg viewBox="0 0 16 16" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M3 8h9M8.5 4.5L12 8l-3.5 3.5" />
       </svg>
     );
   }
-  if (type === 'raider') {
+  if (mode === 'closest') {
     return (
-      <svg viewBox="0 0 36 36" className={className} aria-hidden="true">
-        <rect x="11" y="13" width="14" height="15" rx="4" fill="#c95c34" stroke="#24130b" strokeWidth="1.8" />
-        <circle cx="18" cy="11" r="5" fill="#8f98a3" stroke="#1c2026" strokeWidth="1.8" />
-        <path d="M18 4l4 4-4 1z" fill="#ef4444" />
-        <rect x="22" y="15" width="7" height="10" rx="2" fill="#e2a84b" stroke="#241807" strokeWidth="1.6" />
-      </svg>
-    );
-  }
-  if (type === 'tank') {
-    return (
-      <svg viewBox="0 0 36 36" className={className} aria-hidden="true">
-        <rect x="6" y="21" width="24" height="7" rx="3" fill="#2c3138" stroke="#111317" strokeWidth="1.8" />
-        <rect x="8" y="13" width="20" height="11" rx="2" fill="#5c6670" stroke="#171b20" strokeWidth="1.8" />
-        <rect x="12" y="8" width="12" height="7" rx="2" fill="#7c8794" stroke="#171b20" strokeWidth="1.8" />
-        <circle cx="14" cy="24.5" r="2" fill="#94a3b8" />
-        <circle cx="22" cy="24.5" r="2" fill="#94a3b8" />
+      <svg viewBox="0 0 16 16" className={className} fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+        <circle cx="8" cy="8" r="5" />
+        <circle cx="8" cy="8" r="1.8" fill="currentColor" />
       </svg>
     );
   }
   return (
-    <svg viewBox="0 0 36 36" className={className} aria-hidden="true">
-      <rect x="7" y="12" width="22" height="17" rx="4" fill="#6d2248" stroke="#210914" strokeWidth="2" />
-      <path d="M11 12L6 5l8 4M25 12l5-7-8 4" fill="#f59e0b" stroke="#2e1804" strokeWidth="1.6" strokeLinejoin="round" />
-      <circle cx="14" cy="19" r="2.2" fill="#fde047" />
-      <circle cx="22" cy="19" r="2.2" fill="#fde047" />
-      <rect x="12" y="24" width="12" height="2.6" rx="1" fill="#fb923c" />
+    <svg viewBox="0 0 16 16" className={className} fill="currentColor" aria-hidden="true">
+      <path d="M8 2.2l1.8 3.6 4 .6-2.9 2.8.7 4L8 11.3l-3.6 1.9.7-4-2.9-2.8 4-.6z" />
     </svg>
   );
 }

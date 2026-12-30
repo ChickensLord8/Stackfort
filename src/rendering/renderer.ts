@@ -779,10 +779,14 @@ export class GameRenderer {
           shadowAlpha: 0.36,
         });
         ctx.save();
-        const glow = 0.28 + Math.sin(state.time * 3.8) * 0.12;
+        const glow = 0.24 + Math.sin(state.time * 4.2) * 0.1;
+        ctx.fillStyle = `rgba(217, 70, 239, ${glow * 0.7})`;
+        ctx.beginPath();
+        ctx.arc(spawnPos.x - 2, spawnPos.y - 16, 20 + Math.sin(state.time * 3.1) * 2.5, 0, Math.PI * 2);
+        ctx.fill();
         ctx.fillStyle = `rgba(251, 146, 60, ${glow})`;
         ctx.beginPath();
-        ctx.arc(spawnPos.x - 2, spawnPos.y - 16, 15, 0, Math.PI * 2);
+        ctx.arc(spawnPos.x - 2, spawnPos.y - 16, 13, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       },
@@ -827,18 +831,36 @@ export class GameRenderer {
     ) {
       const hp = cellToWorld(state.hoverCell.col, state.hoverCell.row);
       const tType = state.selectedBuildTower;
+      const accent =
+        tType === TowerType.Frost ? '56, 224, 255' : tType === TowerType.Mortar ? '245, 158, 11' : '239, 68, 68';
+      const bob = Math.sin(state.time * 5.2) * 1.8;
       this.drawQueue.push({
         sortY: hp.y + 4,
         draw: () => {
+          ctx.save();
+          ctx.strokeStyle = `rgba(${accent}, ${0.7 + Math.sin(state.time * 5.2) * 0.2})`;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.ellipse(hp.x, hp.y + 2, 25, 17, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
           const base = this.stacks.get(`tower_${tType}_base_0`);
           const turret = this.stacks.get(`tower_${tType}_turret_0`);
-          this.stacks.drawStack(ctx, base, { x: hp.x, y: hp.y, scale: 0.94, alpha: 0.72, shadowAlpha: 0.2 });
+          this.stacks.drawStack(ctx, base, {
+            x: hp.x,
+            y: hp.y,
+            baseZ: bob,
+            scale: 0.94,
+            alpha: 0.78,
+            shadowAlpha: 0.22,
+          });
           this.stacks.drawStack(ctx, turret, {
             x: hp.x,
             y: hp.y,
-            baseZ: (base.slices.length - 1) * base.sliceSpacing,
+            baseZ: (base.slices.length - 1) * base.sliceSpacing + bob,
+            rotation: tType === TowerType.Frost ? state.time * 1.4 : 0,
             scale: 0.94,
-            alpha: 0.76,
+            alpha: 0.84,
             shadow: false,
           });
         },
@@ -1233,6 +1255,26 @@ export class GameRenderer {
     const sx = 1 + pop;
     const sy = 1 - pop * 0.5 + (t.placeAnim > 0 ? Math.sin(t.placeAnim * Math.PI * 2) * 0.08 : 0);
 
+    // Ambient ground glow rings for high-craft magical / industrial presence
+    if (t.type === TowerType.Frost) {
+      const pulse = 0.22 + Math.sin(time * 3.1 + t.id) * 0.08;
+      ctx.save();
+      ctx.strokeStyle = `rgba(92, 232, 255, ${pulse + t.tier * 0.09})`;
+      ctx.lineWidth = 1.6 + t.tier * 0.6;
+      ctx.beginPath();
+      ctx.ellipse(t.x, t.y + 3, 25 + t.tier * 3.5, 16 + t.tier * 2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    } else if (t.type === TowerType.Mortar && t.tier === 2) {
+      const flicker = 0.2 + Math.sin(time * 8.5 + t.id * 1.7) * 0.07;
+      ctx.save();
+      ctx.fillStyle = `rgba(255, 102, 20, ${flicker})`;
+      ctx.beginPath();
+      ctx.ellipse(t.x, t.y + 2, 30, 19, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     const flashTint = t.upgradeFlash > 0.15 ? 'gold' : null;
     this.stacks.drawStack(ctx, base, {
       x: t.x,
@@ -1240,44 +1282,113 @@ export class GameRenderer {
       scale: 0.94,
       squashX: sx,
       squashY: sy,
-      shadowRadiusX: 27,
-      shadowRadiusY: 19,
+      shadowRadiusX: 28,
+      shadowRadiusY: 20,
       shadowAlpha: 0.36,
       tint: flashTint,
       tintStrength: t.upgradeFlash * 0.7,
     });
 
-    const recoilShift = t.recoil * (t.type === TowerType.Mortar ? 6 : 3.5);
+    // Mortar muzzle puff / flash on recoil
+    const recoilShift = t.recoil * (t.type === TowerType.Mortar ? 6.5 : 3.8);
     const tx = t.x - Math.cos(t.angle) * recoilShift;
     const ty = t.y - Math.sin(t.angle) * recoilShift;
-    const frostHover = t.type === TowerType.Frost ? Math.sin(time * 3.5 + t.id) * 2.2 + 2.5 : 0;
+    const frostHover = t.type === TowerType.Frost ? Math.sin(time * 3.6 + t.id) * 2.8 + 4 : 0;
     const turretBaseZ = (base.slices.length - 1) * base.sliceSpacing * sy + frostHover;
 
     this.stacks.drawStack(ctx, turret, {
       x: tx,
       y: ty,
       baseZ: turretBaseZ,
-      rotation: t.type === TowerType.Frost ? time * (1.2 + t.tier * 0.35) + t.id : t.angle,
+      rotation: t.type === TowerType.Frost ? time * (1.35 + t.tier * 0.42) + t.id : t.angle,
       scale: 0.94,
       shadow: false,
       tint: flashTint,
       tintStrength: t.upgradeFlash * 0.75,
     });
 
-    // Subtle tier pips along base front edge
+    // Archer T1/T2 cute fluttering crimson pennant flag on parapet corner
+    if (t.type === TowerType.Archer && t.tier >= 1) {
+      const fx = t.x - 16;
+      const fy = t.y - turretBaseZ * 0.94 - (t.tier === 2 ? 12 : 4);
+      const wave = Math.sin(time * 6.5 + t.id) * 2.2;
+      ctx.save();
+      ctx.fillStyle = '#5c3c22';
+      ctx.fillRect(fx - 1, fy - 12, 2, 13);
+      ctx.fillStyle = t.tier === 2 ? '#fde047' : '#d4a359';
+      ctx.beginPath();
+      ctx.arc(fx, fy - 13, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = t.tier === 2 ? '#ef4444' : '#d93d30';
+      ctx.beginPath();
+      ctx.moveTo(fx + 1, fy - 11.5);
+      ctx.quadraticCurveTo(fx + 6.5, fy - 12 + wave, fx + 12, fy - 8.5 + wave * 0.8);
+      ctx.lineTo(fx + 1, fy - 5.5);
+      ctx.closePath();
+      ctx.fill();
+      if (t.tier === 2) {
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(fx + 2.5, fy - 9.2 + wave * 0.2, 4, 1.6);
+      }
+      ctx.restore();
+    }
+
+    // Muzzle smoke/spark puff right after firing
+    if (t.recoil > 0.35 && t.type !== TowerType.Frost) {
+      const mx = t.x + Math.cos(t.angle) * (t.type === TowerType.Mortar ? 20 : 18);
+      const my = t.y + Math.sin(t.angle) * (t.type === TowerType.Mortar ? 14 : 12) - turretBaseZ * 0.94 - (t.type === TowerType.Mortar ? 10 : 5);
+      const pAlpha = Math.min(0.85, (t.recoil - 0.3) * 1.3);
+      ctx.save();
+      ctx.fillStyle = t.type === TowerType.Mortar ? `rgba(255, 224, 110, ${pAlpha})` : `rgba(255, 245, 200, ${pAlpha * 0.85})`;
+      ctx.beginPath();
+      ctx.arc(mx, my, (t.type === TowerType.Mortar ? 9.5 : 4.5) * t.recoil, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Orbiting twinkling sparkle motes around Frost crystal spire
+    if (t.type === TowerType.Frost) {
+      const count = t.tier === 2 ? 3 : t.tier === 1 ? 2 : 1;
+      ctx.save();
+      for (let i = 0; i < count; i++) {
+        const a = time * (2.4 + i * 0.5) + t.id + (i * Math.PI * 2) / count;
+        const sx2 = t.x + Math.cos(a) * (15 + t.tier * 3);
+        const sy2 = t.y + Math.sin(a) * (8 + t.tier * 1.5) - turretBaseZ * 0.94 - 11 - Math.sin(a * 2) * 3.5;
+        ctx.fillStyle = 'rgba(224, 252, 255, 0.95)';
+        ctx.beginPath();
+        ctx.arc(sx2, sy2, 1.8 + Math.sin(time * 7 + i * 2) * 0.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Crisp golden tier star/gem pips along base front plinth
     if (t.tier > 0 || isSelected) {
       ctx.save();
       const count = t.tier + 1;
-      const startX = t.x - (count - 1) * 5.5;
+      const startX = t.x - (count - 1) * 6.5;
       for (let i = 0; i < count; i++) {
-        ctx.fillStyle = '#241c12';
+        const px = startX + i * 13;
+        const py = t.y + 20.5;
+        ctx.fillStyle = '#1e1610';
         ctx.beginPath();
-        ctx.arc(startX + i * 11, t.y + 19, 3.8, 0, Math.PI * 2);
+        ctx.arc(px, py, 4.4, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = t.tier === 2 ? '#fde047' : '#f0b84b';
-        ctx.beginPath();
-        ctx.arc(startX + i * 11, t.y + 19, 2.3, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillStyle = t.tier === 2 ? '#ffe45e' : t.tier === 1 ? '#f5b841' : '#e0aa53';
+        if (t.tier === 2) {
+          // Diamond crown gem for max-tier towers
+          ctx.beginPath();
+          ctx.moveTo(px, py - 3.3);
+          ctx.lineTo(px + 3, py);
+          ctx.lineTo(px, py + 3.3);
+          ctx.lineTo(px - 3, py);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.arc(px, py, 2.7, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       ctx.restore();
     }
@@ -1377,13 +1488,14 @@ export class GameRenderer {
   }
 
   private renderProjectile(ctx: CanvasRenderingContext2D, p: ProjectileEntity): void {
+    const shadowScale = p.kind === 'mortar' ? 1 + (1 - Math.min(1, p.z / 70)) * 0.4 : 1;
     this.stacks.drawShadow(
       ctx,
       p.x,
       p.y,
-      p.kind === 'mortar' ? 6.5 : 3.2,
-      p.kind === 'mortar' ? 4.2 : 2,
-      Math.max(0.12, 0.34 - p.z * 0.002),
+      (p.kind === 'mortar' ? 7 : 3.4) * shadowScale,
+      (p.kind === 'mortar' ? 4.6 : 2.1) * shadowScale,
+      Math.max(0.14, 0.38 - p.z * 0.002),
     );
 
     const drawY = p.y - p.z;
@@ -1392,37 +1504,60 @@ export class GameRenderer {
 
     if (p.kind === 'arrow') {
       ctx.rotate(p.angle);
-      ctx.fillStyle = '#3b2412';
-      ctx.fillRect(-7, -1.2, 14, 2.4);
+      // Subtle bright motion streak
+      ctx.fillStyle = 'rgba(255, 240, 200, 0.45)';
+      ctx.fillRect(-16, -0.8, 8, 1.6);
+      ctx.fillStyle = '#5c3418';
+      ctx.fillRect(-8, -1.3, 15.5, 2.6);
       ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(5, -2, 4, 4);
-      ctx.fillStyle = '#e04f3e';
-      ctx.fillRect(-9, -2.5, 4, 5);
-    } else if (p.kind === 'mortar') {
-      ctx.fillStyle = '#1e2024';
       ctx.beginPath();
-      ctx.arc(0, 0, 6.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#575c66';
-      ctx.beginPath();
-      ctx.arc(-1.8, -1.8, 2.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#fb923c';
-      ctx.beginPath();
-      ctx.arc(3.5, -4, 2.4, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      ctx.rotate(p.angle + p.progress * 10);
-      ctx.fillStyle = '#e0f7ff';
-      ctx.beginPath();
-      ctx.moveTo(6.5, 0);
-      ctx.lineTo(0, -4.5);
-      ctx.lineTo(-6.5, 0);
-      ctx.lineTo(0, 4.5);
+      ctx.moveTo(10, 0);
+      ctx.lineTo(5, -2.8);
+      ctx.lineTo(5, 2.8);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 1.5;
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(-10, -2.8, 4.4, 5.6);
+    } else if (p.kind === 'mortar') {
+      // Glowing outer heat rim
+      ctx.fillStyle = 'rgba(255, 112, 28, 0.35)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 8.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#191c22';
+      ctx.beginPath();
+      ctx.arc(0, 0, 6.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#6c7685';
+      ctx.beginPath();
+      ctx.arc(-2, -2, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+      // Flickering bright orange-yellow fuse spark
+      ctx.fillStyle = '#ff7b1a';
+      ctx.beginPath();
+      ctx.arc(3.8, -4.4, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(4, -4.6, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Radiant spinning multi-faceted frost crystal shard
+      ctx.fillStyle = 'rgba(82, 224, 255, 0.34)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 8.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.rotate(p.angle + p.progress * 11);
+      ctx.fillStyle = '#f0fcff';
+      ctx.beginPath();
+      ctx.moveTo(7.4, 0);
+      ctx.lineTo(0, -5);
+      ctx.lineTo(-7.4, 0);
+      ctx.lineTo(0, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#0ea5e9';
+      ctx.lineWidth = 1.6;
       ctx.stroke();
     }
     ctx.restore();

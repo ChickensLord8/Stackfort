@@ -1,5 +1,13 @@
 import { MpHudState } from '../core/mpEngine';
-import { ShieldIcon, SwordFlameIcon } from './Icons';
+import {
+  BrokenKeepIcon,
+  CrownIcon,
+  LeaveDoorIcon,
+  RestartIcon,
+  ShieldIcon,
+  SwapSidesIcon,
+  SwordFlameIcon,
+} from './Icons';
 
 interface MpEndModalProps {
   mp: MpHudState;
@@ -14,20 +22,22 @@ export function MpEndModal({ mp, onRematch, onLeave }: MpEndModalProps) {
   const winnerLabel = mp.room.winner === 'defender' ? 'Defender' : 'Attacker';
   const reasonText =
     mp.room.winReason === 'survived'
-      ? 'The castle held out for the full 4:00 siege!'
+      ? 'The castle held out for the full 4:00 siege.'
       : mp.room.winReason === 'breach'
-        ? 'The war portal shattered the castle gates!'
+        ? 'The war portal shattered the castle gates.'
         : 'Opponent left the battlefield.';
   const stats = mp.match?.stats;
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0d1410]/65 p-4">
-      <div className="panel-wood w-full max-w-[440px] rounded-xl p-6 text-center">
-        <div className="mx-auto mb-2 flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#e6b85c]/60 bg-[#1e1913]">
-          {mp.room.winner === 'defender' ? (
-            <ShieldIcon className="w-8 h-8" />
+    <div className="safe-hud fixed inset-0 z-30 flex items-center justify-center overflow-y-auto bg-[#0c1410]/70 p-4">
+      <div className="panel-wood my-auto max-h-[92vh] w-full max-w-[448px] overflow-y-auto rounded-xl p-5 sm:p-6 text-center animate-modal-in">
+        <div className="mx-auto mb-2.5 flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#e6b85c]/65 bg-[#1b1610] shadow-inner">
+          {won ? (
+            <CrownIcon className="w-10 h-10" />
+          ) : mp.room.winner === 'defender' ? (
+            <ShieldIcon className="w-9 h-9" />
           ) : (
-            <SwordFlameIcon className="w-8 h-8" />
+            <BrokenKeepIcon className="w-10 h-10" />
           )}
         </div>
 
@@ -36,64 +46,74 @@ export function MpEndModal({ mp, onRematch, onLeave }: MpEndModalProps) {
             won ? 'text-[#fde047]' : 'text-[#f87171]'
           }`}
         >
-          {won ? 'Victory!' : 'Defeat'}
+          {won ? 'Victory' : 'Defeat'}
         </h2>
-        <p className="mt-1 text-sm font-bold text-[#e6d7b8]">
-          {winnerLabel} Wins — {reasonText}
+        <p className="mt-1.5 inline-flex items-center justify-center gap-1.5 text-sm font-medium text-[#e6d7b8]">
+          {mp.room.winner === 'defender' ? (
+            <ShieldIcon className="w-4 h-4 shrink-0" />
+          ) : (
+            <SwordFlameIcon className="w-4 h-4 shrink-0" />
+          )}
+          <span>
+            {winnerLabel} wins · {reasonText}
+          </span>
         </p>
 
         {stats && (
-          <div className="mt-5 grid grid-cols-3 gap-2 rounded-lg border border-[#9c7f52]/35 bg-[#17130f] p-3 text-center tabular-nums">
+          <div className="mt-5 grid grid-cols-3 gap-x-2 gap-y-3 border-y border-[#a68656]/30 py-4 text-center tabular-nums">
             <div>
-              <div className="text-[10px] uppercase tracking-wider text-[#b8aa90]">Lives Left</div>
+              <div className="text-[11px] font-medium text-[#b8aa90]">Lives Left</div>
               <div className="font-display text-2xl font-bold text-[#f8f0dc]">{mp.match?.lives ?? 0}</div>
             </div>
             <div>
-              <div className="text-[10px] uppercase tracking-wider text-[#b8aa90]">Towers</div>
+              <div className="text-[11px] font-medium text-[#b8aa90]">Towers</div>
               <div className="font-display text-2xl font-bold text-[#93c5fd]">{stats.towersBuilt}</div>
             </div>
             <div>
-              <div className="text-[10px] uppercase tracking-wider text-[#b8aa90]">Units Sent</div>
+              <div className="text-[11px] font-medium text-[#b8aa90]">Units Sent</div>
               <div className="font-display text-2xl font-bold text-[#fdba74]">{stats.unitsSent}</div>
             </div>
             <div>
-              <div className="text-[10px] uppercase tracking-wider text-[#b8aa90]">Peak Path</div>
+              <div className="text-[11px] font-medium text-[#b8aa90]">Peak Path</div>
               <div className="font-display text-xl font-bold text-[#f9e39e]">{stats.peakPathLength}</div>
             </div>
             <div>
-              <div className="text-[10px] uppercase tracking-wider text-[#b8aa90]">Def. Gold</div>
+              <div className="text-[11px] font-medium text-[#b8aa90]">Def. Gold</div>
               <div className="font-display text-xl font-bold text-[#fde07a]">{stats.totalDefenderGold}g</div>
             </div>
             <div>
-              <div className="text-[10px] uppercase tracking-wider text-[#b8aa90]">Atk. Ess.</div>
+              <div className="text-[11px] font-medium text-[#b8aa90]">Atk. Ess.</div>
               <div className="font-display text-xl font-bold text-[#fb923c]">{stats.totalAttackerEssence}</div>
             </div>
           </div>
         )}
 
-        <div className="mt-5 flex flex-col gap-2">
+        <div className="mt-5 flex flex-col gap-2.5">
           <button
             type="button"
             data-rematch-swap="true"
             onClick={() => onRematch(true)}
-            className="btn-brass cursor-pointer rounded-lg py-2.5 font-display text-xl font-extrabold tracking-wider uppercase"
+            className="btn-brass cursor-pointer flex min-h-[48px] items-center justify-center gap-2 rounded-lg py-2.5 font-display text-xl font-extrabold tracking-wider uppercase whitespace-nowrap"
           >
-            Rematch (Swap Sides)
+            <SwapSidesIcon className="w-5 h-5 shrink-0" />
+            <span>Rematch &amp; Swap Sides</span>
           </button>
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => onRematch(false)}
-              className="btn-slate cursor-pointer rounded-lg py-2 font-display text-lg font-bold uppercase"
+              className="btn-slate cursor-pointer flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg py-2 font-display text-lg font-bold uppercase whitespace-nowrap"
             >
-              Same Sides
+              <RestartIcon className="w-4 h-4 shrink-0" />
+              <span>Same Sides</span>
             </button>
             <button
               type="button"
               onClick={onLeave}
-              className="btn-slate cursor-pointer rounded-lg py-2 font-display text-lg font-bold uppercase"
+              className="btn-slate cursor-pointer flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg py-2 font-display text-lg font-bold uppercase whitespace-nowrap"
             >
-              Leave Room
+              <LeaveDoorIcon className="w-4 h-4 shrink-0" />
+              <span>Leave</span>
             </button>
           </div>
         </div>

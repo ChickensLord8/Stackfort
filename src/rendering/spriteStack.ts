@@ -64,35 +64,72 @@ function shadeSlice(
   h: number,
   t: number,
   directional = true,
-  aoStrength = 0.36,
+  aoStrength = 0.32,
 ): void {
   ctx.save();
   ctx.globalCompositeOperation = 'source-atop';
 
-  // Vertical ambient occlusion (darker ground contact, warmer sunlit upper layers)
+  // Vertical ambient occlusion (grounded dark base transitioning cleanly to vibrant sunlit upper tiers)
   const darkness = (1 - t) * aoStrength;
   if (darkness > 0.01) {
-    ctx.fillStyle = `rgba(18, 22, 26, ${darkness.toFixed(3)})`;
+    ctx.fillStyle = `rgba(18, 22, 32, ${darkness.toFixed(3)})`;
     ctx.fillRect(0, 0, w, h);
   }
 
-  const highlight = Math.max(0, (t - 0.52) * 0.28);
+  // Sun-kissed top-slice rim highlight for punchy toy-crafted clarity
+  const highlight = Math.max(0, (t - 0.44) * 0.36);
   if (highlight > 0.01) {
-    ctx.fillStyle = `rgba(255, 245, 212, ${highlight.toFixed(3)})`;
+    ctx.fillStyle = `rgba(255, 248, 220, ${highlight.toFixed(3)})`;
     ctx.fillRect(0, 0, w, h);
   }
 
-  // Directional sun gradient (warm key light from top-left, cool slate shadow bottom-right)
+  // Directional sun gradient (warm golden key light top-left, crisp cool slate shade bottom-right)
   if (directional) {
     const grad = ctx.createLinearGradient(0, 0, w, h);
-    grad.addColorStop(0, `rgba(255, 246, 214, ${(0.18 + t * 0.1).toFixed(3)})`);
-    grad.addColorStop(0.45, 'rgba(255, 255, 255, 0)');
-    grad.addColorStop(1, `rgba(16, 24, 34, ${(0.28 + (1 - t) * 0.1).toFixed(3)})`);
+    grad.addColorStop(0, `rgba(255, 249, 222, ${(0.22 + t * 0.12).toFixed(3)})`);
+    grad.addColorStop(0.46, 'rgba(255, 255, 255, 0)');
+    grad.addColorStop(1, `rgba(16, 24, 40, ${(0.24 + (1 - t) * 0.1).toFixed(3)})`);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
   }
 
   ctx.restore();
+}
+
+/** Strokes a subtle crisp contour around the current path to sharpen silhouette readability */
+function strokeContour(
+  ctx: CanvasRenderingContext2D,
+  color = 'rgba(24, 18, 14, 0.58)',
+  lineWidth = 1.4,
+): void {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Draws a crisp star / diamond shape for crests, shards, and ornaments */
+function drawStar(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  outerR: number,
+  innerR: number,
+  points = 4,
+  rotOffset = 0,
+): void {
+  ctx.beginPath();
+  for (let i = 0; i < points * 2; i++) {
+    const a = rotOffset + (i * Math.PI) / points;
+    const r = i % 2 === 0 ? outerR : innerR;
+    const px = cx + Math.cos(a) * r;
+    const py = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
 }
 
 /** Paints subtle stone/metal/wood micro-speckle texture within existing slice alpha */
@@ -444,113 +481,198 @@ export class SpriteStackRenderer {
   }
 
   private generateAllAssets(): void {
-    // ── ARCHER TOWER (detailed ashlar stone, timber corbels, plank deck, steel/gilded ballista) ──
+    // ── ARCHER TOWER (warm sandstone, cedar timber, royal crimson & gilded gold ballista) ──
     for (let tier = 0; tier < 3; tier++) {
-      const baseSlices = 20 + tier * 6;
-      const spacing = 1.32;
+      const baseSlices = 20 + tier * 5;
+      const spacing = 1.34;
       this.assets[`tower_archer_base_${tier}`] = buildStack(
         `tower_archer_base_${tier}`,
-        64,
-        64,
+        66,
+        66,
         baseSlices,
         spacing,
         (ctx, z, t, w, h) => {
           const cx = w / 2;
           const cy = h / 2;
-          const stoneLight = tier === 2 ? '#a9a79d' : '#969083';
-          const stoneDark = tier === 2 ? '#6d6b64' : '#5e594f';
-          const timber = tier === 0 ? '#8c5a32' : '#6e4222';
-          const trim = tier === 2 ? '#dfb14f' : tier === 1 ? '#b27b43' : '#a34a36';
+          const stoneLight = tier === 2 ? '#e4dccb' : tier === 1 ? '#d5cbb5' : '#c9bda4';
+          const stoneMid = tier === 2 ? '#c4baa4' : '#afa38c';
+          const stoneDark = '#4a4136';
+          const timber = tier === 0 ? '#9c5f30' : '#73401f';
+          const crimson = tier === 2 ? '#d9352b' : '#bf362c';
+          const crimsonHi = '#ef5548';
+          const gold = '#f5c249';
+          const trim = tier === 2 ? gold : tier === 1 ? '#cf8b3c' : crimson;
 
-          // Grounded mossy stone plinth skirt
+          // Grounded mossy sandstone plinth skirt
           if (z <= 3) {
             ctx.fillStyle = stoneDark;
-            drawRoundedRect(ctx, cx - 25, cy - 25, 50, 50, 7);
+            drawRoundedRect(ctx, cx - 25.5, cy - 25.5, 51, 51, 7.5);
             ctx.fill();
             ctx.fillStyle = stoneLight;
-            drawRoundedRect(ctx, cx - 22, cy - 22, 44, 44, 6);
+            drawRoundedRect(ctx, cx - 23.5, cy - 23.5, 47, 47, 6.5);
             ctx.fill();
+            strokeContour(ctx, 'rgba(32, 24, 16, 0.55)', 1.2);
             if (z <= 1) {
-              // Subtle moss patches hugging foundation corners
-              ctx.fillStyle = '#4e7a3d';
+              // Charming corner moss tufts & warm front doorstep flagstone
+              ctx.fillStyle = '#5c943e';
               ctx.beginPath();
-              ctx.arc(cx - 21, cy + 16, 4.5, 0, Math.PI * 2);
-              ctx.arc(cx + 18, cy + 19, 4, 0, Math.PI * 2);
-              ctx.arc(cx - 19, cy - 18, 3.2, 0, Math.PI * 2);
+              ctx.arc(cx - 21.5, cy + 16.5, 4.8, 0, Math.PI * 2);
+              ctx.arc(cx + 19, cy + 19, 4.2, 0, Math.PI * 2);
+              ctx.arc(cx - 20, cy - 18.5, 3.6, 0, Math.PI * 2);
               ctx.fill();
+              ctx.fillStyle = '#87bf54';
+              ctx.beginPath();
+              ctx.arc(cx - 22.2, cy + 15.6, 2.2, 0, Math.PI * 2);
+              ctx.fill();
+              // Threshold stone slab at south front
+              ctx.fillStyle = '#dcd4c2';
+              drawRoundedRect(ctx, cx - 7, cy + 21, 14, 6.5, 2);
+              ctx.fill();
+              strokeContour(ctx, 'rgba(40, 32, 24, 0.45)', 0.9);
             }
-            // Sloped stone corner buttresses on upgraded towers
+            // Sloped heavy corner buttresses on T1 & T2
             if (tier >= 1) {
-              const b = 8 + (3 - z) * 1.1;
-              ctx.fillStyle = '#625d54';
-              ctx.fillRect(cx - 26, cy - 26, b, b);
-              ctx.fillRect(cx + 26 - b, cy - 26, b, b);
-              ctx.fillRect(cx - 26, cy + 26 - b, b, b);
-              ctx.fillRect(cx + 26 - b, cy + 26 - b, b, b);
+              const b = (tier === 2 ? 10 : 8.5) + (3 - z) * 1.1;
+              ctx.fillStyle = tier === 2 ? '#8f8470' : '#786e5e';
+              for (const [bx, by] of [
+                [cx - 26.5, cy - 26.5],
+                [cx + 26.5 - b, cy - 26.5],
+                [cx - 26.5, cy + 26.5 - b],
+                [cx + 26.5 - b, cy + 26.5 - b],
+              ]) {
+                drawRoundedRect(ctx, bx, by, b, b, 2.2);
+                ctx.fill();
+                strokeContour(ctx, 'rgba(30, 22, 14, 0.45)', 0.9);
+              }
             }
           } else if (z < baseSlices - 5) {
-            // Subtle tapered masonry tower shaft
+            // Tapered masonry shaft with alternating ashlar courses
             const shaftT = (z - 3) / Math.max(1, baseSlices - 8);
-            const r = (tier === 2 ? 19.5 : 18) - shaftT * 2.1;
-            const alternatingStone = z % 3 === 0 ? adjustHexBrightness(stoneLight, 0.93) : stoneLight;
+            const r = (tier === 2 ? 20 : 18.5) - shaftT * 1.9;
+            const courseCol = z % 3 === 0 ? stoneMid : stoneLight;
 
-            ctx.fillStyle = tier === 0 && z > baseSlices - 11 ? timber : alternatingStone;
+            ctx.fillStyle = tier === 0 && z > baseSlices - 11 ? timber : courseCol;
             drawOctagon(ctx, cx, cy, r);
             ctx.fill();
-            ctx.strokeStyle = stoneDark;
-            ctx.lineWidth = 1.2;
-            ctx.stroke();
+            strokeContour(ctx, 'rgba(36, 28, 20, 0.55)', 1.2);
 
-            // Ashlar mortar joints
             if (z % 2 === 0 && !(tier === 0 && z > baseSlices - 11)) {
               strokeStoneJoints(ctx, cx, cy, r, z);
             }
 
-            // Recessed arrow slits mid-height
-            if (z >= Math.floor(baseSlices * 0.34) && z <= Math.floor(baseSlices * 0.56)) {
-              ctx.fillStyle = '#1e1b17';
-              ctx.fillRect(cx - 1.5, cy - r - 0.5, 3, 4);
-              ctx.fillRect(cx - 1.5, cy + r - 3.5, 3, 4);
-              ctx.fillRect(cx - r - 0.5, cy - 1.5, 4, 3);
-              ctx.fillRect(cx + r - 3.5, cy - 1.5, 4, 3);
-            }
-
-            // Chamfered corner timber ribs / brass strips
-            ctx.fillStyle = tier === 2 ? '#d9ab4c' : '#573a23';
-            const off = r * 0.69;
-            ctx.fillRect(cx - off - 2.4, cy - off - 2.4, 4.8, 4.8);
-            ctx.fillRect(cx + off - 2.4, cy - off - 2.4, 4.8, 4.8);
-            ctx.fillRect(cx - off - 2.4, cy + off - 2.4, 4.8, 4.8);
-            ctx.fillRect(cx + off - 2.4, cy + off - 2.4, 4.8, 4.8);
-
-            // Ornamental masonry stringcourse belt
-            if (tier >= 1 && z === Math.floor(baseSlices * 0.6)) {
-              ctx.fillStyle = trim;
-              drawOctagon(ctx, cx, cy, r + 1.8);
+            // Tier 0 timber cross-bracing iron nails
+            if (tier === 0 && z === baseSlices - 10) {
+              ctx.fillStyle = '#4a301c';
+              drawOctagon(ctx, cx, cy, r + 1.2);
               ctx.fill();
             }
+
+            // Recessed arrow slits (warm glowing torchlight inside on T2!)
+            if (z >= Math.floor(baseSlices * 0.34) && z <= Math.floor(baseSlices * 0.58)) {
+              ctx.fillStyle = tier === 2 ? '#ffbe4a' : '#241c14';
+              ctx.fillRect(cx - 1.8, cy - r - 0.5, 3.6, 4.2);
+              ctx.fillRect(cx - 1.8, cy + r - 3.7, 3.6, 4.2);
+              ctx.fillRect(cx - r - 0.5, cy - 1.8, 4.2, 3.6);
+              ctx.fillRect(cx + r - 3.7, cy - 1.8, 4.2, 3.6);
+              if (tier === 2) {
+                ctx.fillStyle = '#fff3b0';
+                ctx.fillRect(cx - 1, cy + r - 2.6, 2, 2.2);
+                ctx.fillRect(cx + r - 2.6, cy - 1, 2.2, 2);
+              }
+            }
+
+            // Mounted royal crimson & gold shield bosses on T1+ faces
+            if (tier >= 1 && z >= Math.floor(baseSlices * 0.42) && z <= Math.floor(baseSlices * 0.56)) {
+              ctx.fillStyle = crimson;
+              for (const [sx, sy] of [
+                [cx, cy + r + 1.2],
+                [cx, cy - r - 1.2],
+                [cx + r + 1.2, cy],
+                [cx - r - 1.2, cy],
+              ]) {
+                ctx.beginPath();
+                ctx.arc(sx, sy, tier === 2 ? 3.8 : 3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = gold;
+                ctx.beginPath();
+                ctx.arc(sx, sy, tier === 2 ? 1.8 : 1.3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = crimson;
+              }
+            }
+
+            // Chamfered corner ribs (dark cedar on T0/T1, gleaming gold on T2)
+            ctx.fillStyle = tier === 2 ? gold : '#5c381c';
+            const off = r * 0.7;
+            for (const [rx, ry] of [
+              [-off, -off],
+              [off, -off],
+              [-off, off],
+              [off, off],
+            ]) {
+              ctx.fillRect(cx + rx - 2.5, cy + ry - 2.5, 5, 5);
+            }
+
+            // Ornamental crimson/gold stringcourse belts
+            if (z === Math.floor(baseSlices * 0.62) || (tier === 2 && z === Math.floor(baseSlices * 0.28))) {
+              ctx.fillStyle = trim;
+              drawOctagon(ctx, cx, cy, r + 2.2);
+              ctx.fill();
+              strokeContour(ctx, 'rgba(34, 22, 12, 0.5)', 1);
+            }
+
+            // T2 soaring corner mini-turret bases peeking out before the parapet
+            if (tier === 2 && z >= baseSlices - 12) {
+              for (const [tx, ty] of [
+                [-19.5, -19.5],
+                [19.5, -19.5],
+                [-19.5, 19.5],
+                [19.5, 19.5],
+              ]) {
+                ctx.fillStyle = z % 2 === 0 ? '#dbd2c0' : '#c8beaa';
+                ctx.beginPath();
+                ctx.arc(cx + tx, cy + ty, 6.2, 0, Math.PI * 2);
+                ctx.fill();
+                strokeContour(ctx, 'rgba(34, 24, 16, 0.45)', 0.9);
+              }
+            }
           } else if (z < baseSlices - 3) {
-            // Timber machicolation corbels flaring beneath the parapet deck
-            ctx.fillStyle = '#5c3b20';
-            const flare = 19 + (z - (baseSlices - 5)) * 2.2;
+            // Overhanging cedar machicolation corbels + T2 corner turret gilded collars
+            const flare = 19.5 + (z - (baseSlices - 5)) * 2.1;
+            ctx.fillStyle = tier === 2 ? '#6e3d1e' : '#5e381d';
             drawRoundedRect(ctx, cx - flare, cy - flare, flare * 2, flare * 2, 5);
             ctx.fill();
-            // Corbel shadow brackets
-            ctx.fillStyle = '#3d2715';
+            strokeContour(ctx, 'rgba(28, 18, 10, 0.55)', 1.1);
+            ctx.fillStyle = '#3b2311';
             for (let k = -1; k <= 1; k++) {
-              ctx.fillRect(cx + k * 10 - 2, cy + flare - 3, 4, 3);
-              ctx.fillRect(cx + k * 10 - 2, cy - flare, 4, 3);
+              ctx.fillRect(cx + k * 10 - 2.2, cy + flare - 3.2, 4.4, 3.2);
+              ctx.fillRect(cx + k * 10 - 2.2, cy - flare, 4.4, 3.2);
+            }
+            if (tier === 2) {
+              // Crimson-and-gold conical eaves base on 4 mini-turrets
+              for (const [tx, ty] of [
+                [-21, -21],
+                [21, -21],
+                [-21, 21],
+                [21, 21],
+              ]) {
+                ctx.fillStyle = z === baseSlices - 5 ? gold : crimson;
+                ctx.beginPath();
+                ctx.arc(cx + tx, cy + ty, 7.2 - (z - (baseSlices - 5)) * 0.5, 0, Math.PI * 2);
+                ctx.fill();
+                strokeContour(ctx, 'rgba(40, 14, 10, 0.5)', 0.9);
+              }
             }
           } else if (z === baseSlices - 3) {
-            // Parapet stone collar + weathered timber plank floor
+            // Parapet deck rim + rich cedar wood plank floor + royal crimson rug ring on T2
             ctx.fillStyle = trim;
-            drawRoundedRect(ctx, cx - 22, cy - 22, 44, 44, 6);
+            drawRoundedRect(ctx, cx - 22.5, cy - 22.5, 45, 45, 6);
             ctx.fill();
-            ctx.fillStyle = '#9e7448';
-            drawRoundedRect(ctx, cx - 18, cy - 18, 36, 36, 4);
+            strokeContour(ctx, 'rgba(38, 22, 12, 0.55)', 1.1);
+            ctx.fillStyle = '#b58450';
+            drawRoundedRect(ctx, cx - 18.5, cy - 18.5, 37, 37, 4);
             ctx.fill();
-            // Wood plank seam lines
-            ctx.strokeStyle = 'rgba(58, 38, 18, 0.45)';
+            ctx.strokeStyle = 'rgba(64, 40, 18, 0.5)';
             ctx.lineWidth = 1;
             for (let p = -12; p <= 12; p += 6) {
               ctx.beginPath();
@@ -558,436 +680,724 @@ export class SpriteStackRenderer {
               ctx.lineTo(cx + 17, cy + p);
               ctx.stroke();
             }
-            // Small arrow quiver barrel on the deck
-            ctx.fillStyle = '#59361c';
-            ctx.beginPath();
-            ctx.arc(cx - 12, cy - 11, 3.6, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#f2e0b6';
-            ctx.fillRect(cx - 13, cy - 12, 2, 2);
-          } else {
-            // Detailed battlements (corner merlons + side crenels)
-            ctx.fillStyle = tier === 2 ? '#e6ba5a' : '#9c4b37';
-            const merlon = 8;
-            ctx.fillRect(cx - 22, cy - 22, merlon, merlon);
-            ctx.fillRect(cx + 22 - merlon, cy - 22, merlon, merlon);
-            ctx.fillRect(cx - 22, cy + 22 - merlon, merlon, merlon);
-            ctx.fillRect(cx + 22 - merlon, cy + 22 - merlon, merlon, merlon);
-            // Turret mounting ring
-            ctx.fillStyle = '#524b42';
-            ctx.beginPath();
-            ctx.arc(cx, cy, 10.5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = t > 0.96 ? '#c49b54' : '#736a5d';
-            ctx.beginPath();
-            ctx.arc(cx, cy, 7.5, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        },
-        { grain: 22, ao: 0.38 },
-      );
-
-      this.assets[`tower_archer_turret_${tier}`] = buildStack(
-        `tower_archer_turret_${tier}`,
-        60,
-        60,
-        8 + tier * 2,
-        1.25,
-        (ctx, z, t, w, h) => {
-          const cx = w / 2;
-          const cy = h / 2;
-          const bowMat = tier === 2 ? '#e8bd58' : tier === 1 ? '#9fb0bd' : '#85532b';
-          const bowRim = tier === 2 ? '#8c6115' : '#4a311b';
-          const stock = tier === 2 ? '#8c2d23' : '#633c1f';
-
-          // Iron swivel carriage + windlass wheel
-          if (z <= 2) {
-            ctx.fillStyle = '#383430';
-            ctx.beginPath();
-            ctx.arc(cx, cy, 9.5 + tier, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#73695c';
-            ctx.fillRect(cx - 12, cy - 2, 5, 4);
-          }
-
-          if (z >= 1 && z < 6 + tier * 2) {
             if (tier === 2) {
-              // Twin heavy repeating ballista rails
-              ctx.fillStyle = stock;
-              drawRoundedRect(ctx, cx - 9, cy - 9.5, 29, 6, 2);
+              ctx.fillStyle = crimson;
+              ctx.beginPath();
+              ctx.arc(cx, cy, 13.5, 0, Math.PI * 2);
               ctx.fill();
-              drawRoundedRect(ctx, cx - 9, cy + 3.5, 29, 6, 2);
-              ctx.fill();
-              // Gilded laminated curved bow arms
-              ctx.strokeStyle = bowRim;
-              ctx.lineWidth = 6.2;
-              ctx.lineCap = 'round';
-              ctx.beginPath();
-              ctx.moveTo(cx + 8, cy - 21);
-              ctx.quadraticCurveTo(cx + 19, cy, cx + 8, cy + 21);
+              ctx.strokeStyle = gold;
+              ctx.lineWidth = 1.6;
               ctx.stroke();
-              ctx.strokeStyle = bowMat;
-              ctx.lineWidth = 3.8;
-              ctx.stroke();
-              // Bowstring & twin steel-tipped bolts
-              ctx.strokeStyle = '#efe5cb';
-              ctx.lineWidth = 1.4;
-              ctx.beginPath();
-              ctx.moveTo(cx + 8, cy - 20);
-              ctx.lineTo(cx + 1, cy);
-              ctx.lineTo(cx + 8, cy + 20);
-              ctx.stroke();
-              if (z >= 3) {
-                ctx.fillStyle = '#d9bf82';
-                ctx.fillRect(cx + 3, cy - 7.5, 20, 2);
-                ctx.fillRect(cx + 3, cy + 5.5, 20, 2);
-                ctx.fillStyle = '#dbe4eb';
-                ctx.fillRect(cx + 22, cy - 8.5, 4, 4);
-                ctx.fillRect(cx + 22, cy + 4.5, 4, 4);
-              }
-            } else {
-              // Carved stock with iron side rail
-              ctx.fillStyle = stock;
-              drawRoundedRect(ctx, cx - 10, cy - 4, 28, 8, 2);
-              ctx.fill();
-              // Curved laminated prod arms
-              const span = 15 + tier * 2.5;
-              ctx.strokeStyle = bowRim;
-              ctx.lineWidth = 5.4;
-              ctx.lineCap = 'round';
-              ctx.beginPath();
-              ctx.moveTo(cx + 6, cy - span);
-              ctx.quadraticCurveTo(cx + 17, cy, cx + 6, cy + span);
-              ctx.stroke();
-              ctx.strokeStyle = bowMat;
-              ctx.lineWidth = 3.2;
-              ctx.stroke();
-              // Bowstring & feathered bolt
-              ctx.strokeStyle = '#f2e8cf';
-              ctx.lineWidth = 1.3;
-              ctx.beginPath();
-              ctx.moveTo(cx + 6, cy - span + 1);
-              ctx.lineTo(cx, cy);
-              ctx.lineTo(cx + 6, cy + span - 1);
-              ctx.stroke();
-              if (z >= 3) {
-                ctx.fillStyle = '#634329';
-                ctx.fillRect(cx + 1, cy - 1.2, 22, 2.4);
-                ctx.fillStyle = '#dbe4eb';
-                ctx.beginPath();
-                ctx.moveTo(cx + 27, cy);
-                ctx.lineTo(cx + 21, cy - 3);
-                ctx.lineTo(cx + 21, cy + 3);
-                ctx.closePath();
-                ctx.fill();
-                ctx.fillStyle = '#c94032';
-                ctx.fillRect(cx - 2, cy - 2.5, 4, 5);
-              }
             }
-          }
-
-          if (t > 0.72) {
-            // Gunner brass cap / housing cover
-            ctx.fillStyle = tier === 2 ? '#b8372c' : tier === 1 ? '#c48635' : '#6b472b';
-            ctx.beginPath();
-            ctx.arc(cx - 2, cy, 5.8, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#e8c468';
-            ctx.beginPath();
-            ctx.arc(cx - 2, cy, 2.3, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        },
-        { directional: true, grain: 8 },
-      );
-    }
-
-    // ── MORTAR TOWER (granite bastion, riveted straps, ammo kegs, tapered siege cannon) ──
-    for (let tier = 0; tier < 3; tier++) {
-      const baseSlices = 18 + tier * 5;
-      const spacing = 1.32;
-      this.assets[`tower_mortar_base_${tier}`] = buildStack(
-        `tower_mortar_base_${tier}`,
-        66,
-        66,
-        baseSlices,
-        spacing,
-        (ctx, z, t, w, h) => {
-          const cx = w / 2;
-          const cy = h / 2;
-          const granite = tier === 2 ? '#595c63' : '#6d6962';
-          const band = tier === 2 ? '#d9a441' : tier === 1 ? '#b86d37' : '#73604a';
-
-          if (z <= 3) {
-            // Heavy chamfered battered foundation
-            const expand = (3 - z) * 1.1;
-            ctx.fillStyle = '#403d39';
-            drawOctagon(ctx, cx, cy, 27 + expand);
-            ctx.fill();
-            ctx.fillStyle = granite;
-            drawOctagon(ctx, cx, cy, 24 + expand * 0.6);
-            ctx.fill();
-            if (z <= 1) {
-              ctx.fillStyle = '#4c703b';
+            // Feathered arrow quiver barrel(s) on deck
+            const barrels: ReadonlyArray<[number, number]> =
+              tier === 0
+                ? [[-12.5, -11.5]]
+                : [
+                    [-12.5, -11.5],
+                    [12.5, 11.5],
+                  ];
+            for (const [bx, by] of barrels) {
+              ctx.fillStyle = '#633818';
               ctx.beginPath();
-              ctx.arc(cx + 21, cy + 16, 4.2, 0, Math.PI * 2);
-              ctx.arc(cx - 22, cy + 15, 3.6, 0, Math.PI * 2);
+              ctx.arc(cx + bx, cy + by, 4, 0, Math.PI * 2);
               ctx.fill();
+              ctx.fillStyle = '#fef3c7';
+              ctx.fillRect(cx + bx - 1.5, cy + by - 1.5, 3, 3);
+              ctx.fillStyle = crimsonHi;
+              ctx.fillRect(cx + bx - 0.5, cy + by - 2.5, 2, 2);
             }
-          } else if (z < baseSlices - 3) {
-            const shrink = t * 3.5;
-            const r = 24 - shrink;
-            ctx.fillStyle = z % 3 === 0 ? adjustHexBrightness(granite, 0.9) : granite;
-            drawOctagon(ctx, cx, cy, r);
-            ctx.fill();
-            strokeStoneJoints(ctx, cx, cy, r, z);
-
-            // Riveted iron/bronze reinforcement straps
-            if (
-              z === Math.floor(baseSlices * 0.35) ||
-              z === Math.floor(baseSlices * 0.65) ||
-              (tier >= 1 && z === Math.floor(baseSlices * 0.5))
-            ) {
-              ctx.fillStyle = band;
-              drawOctagon(ctx, cx, cy, r + 1.5);
+          } else {
+            // Bold battlements (vivid crimson merlons with crisp ivory/gold caps)
+            const merlon = 8.4;
+            const capCol = t > 0.96 && tier === 2 ? gold : crimsonHi;
+            const bodyCol = tier === 2 ? crimson : tier === 1 ? '#c43a2e' : '#b83c2e';
+            ctx.fillStyle = t > 0.95 ? capCol : bodyCol;
+            for (const [mx, my] of [
+              [cx - 22.5, cy - 22.5],
+              [cx + 22.5 - merlon, cy - 22.5],
+              [cx - 22.5, cy + 22.5 - merlon],
+              [cx + 22.5 - merlon, cy + 22.5 - merlon],
+            ]) {
+              drawRoundedRect(ctx, mx, my, merlon, merlon, 1.5);
               ctx.fill();
-              ctx.fillStyle = '#292724';
-              for (let i = 0; i < 8; i++) {
-                const a = (i * Math.PI) / 4;
+              strokeContour(ctx, 'rgba(38, 16, 12, 0.5)', 0.9);
+            }
+            // Tier 2 pointed corner turret finials
+            if (tier === 2) {
+              for (const [tx, ty] of [
+                [-21, -21],
+                [21, -21],
+                [-21, 21],
+                [21, 21],
+              ]) {
+                ctx.fillStyle = t > 0.96 ? '#fff099' : crimsonHi;
                 ctx.beginPath();
-                ctx.arc(cx + Math.cos(a) * (r + 0.5), cy + Math.sin(a) * (r + 0.5), 1.3, 0, Math.PI * 2);
+                ctx.arc(cx + tx, cy + ty, t > 0.96 ? 3 : 5.2, 0, Math.PI * 2);
                 ctx.fill();
               }
             }
-
-            // Tier 3 recessed furnace vent glow
-            if (tier === 2 && z >= 6 && z <= 9) {
-              ctx.fillStyle = '#ea580c';
-              ctx.fillRect(cx - r - 0.5, cy - 3.5, r * 2 + 1, 7);
-              ctx.fillRect(cx - 3.5, cy - r - 0.5, 7, r * 2 + 1);
-              ctx.fillStyle = '#fde047';
-              ctx.fillRect(cx - r, cy - 1.5, r * 2, 3);
-            }
-          } else {
-            // Fortified stone artillery deck with iron turntable ring + stacked shells & keg
-            ctx.fillStyle = band;
-            drawOctagon(ctx, cx, cy, 21.5);
-            ctx.fill();
-            ctx.fillStyle = '#3c3935';
+            // Brass & iron swivel mounting ring
+            ctx.fillStyle = '#3f3830';
             ctx.beginPath();
-            ctx.arc(cx, cy, 17, 0, Math.PI * 2);
+            ctx.arc(cx, cy, 11.2, 0, Math.PI * 2);
             ctx.fill();
-            ctx.strokeStyle = '#6e6a64';
-            ctx.lineWidth = 2;
+            ctx.fillStyle = t > 0.96 ? gold : '#8d8170';
             ctx.beginPath();
-            ctx.arc(cx, cy, 14, 0, Math.PI * 2);
-            ctx.stroke();
-
-            // Ammo keg & stacked iron cannonballs
-            if (z >= baseSlices - 2) {
-              ctx.fillStyle = '#6b4527';
-              ctx.beginPath();
-              ctx.arc(cx - 12, cy + 10, 4, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.fillStyle = '#1f2226';
-              ctx.beginPath();
-              ctx.arc(cx - 12, cy - 10, 3.6, 0, Math.PI * 2);
-              ctx.arc(cx - 15, cy - 5, 3.4, 0, Math.PI * 2);
-              ctx.arc(cx - 9, cy - 6, 3.4, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.fillStyle = '#5c646e';
-              ctx.beginPath();
-              ctx.arc(cx - 13, cy - 11, 1.3, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          }
-        },
-        { grain: 28, ao: 0.4 },
-      );
-
-      this.assets[`tower_mortar_turret_${tier}`] = buildStack(
-        `tower_mortar_turret_${tier}`,
-        64,
-        64,
-        12 + tier * 3,
-        1.2,
-        (ctx, z, t, w, h) => {
-          const cx = w / 2;
-          const cy = h / 2;
-          const iron = tier === 2 ? '#2e3238' : '#3d4147';
-          const brass = tier === 2 ? '#eab94f' : tier === 1 ? '#c77f42' : '#857766';
-
-          // Heavy oak trunnion carriage with iron brackets
-          if (z < 5) {
-            ctx.fillStyle = '#5c3c22';
-            drawRoundedRect(ctx, cx - 13, cy - 13, 26, 26, 4);
-            ctx.fill();
-            ctx.fillStyle = '#26282b';
-            ctx.fillRect(cx - 14, cy - 10, 28, 3);
-            ctx.fillRect(cx - 14, cy + 7, 28, 3);
-          }
-
-          // Tapered elevated cannon barrel(s)
-          const forward = z * (1.28 + tier * 0.1) - 4;
-          const taper = 1 - t * 0.16;
-
-          if (tier === 2) {
-            for (const oy of [-6.8, 6.8]) {
-              const rad = 7.4 * taper;
-              const isBand = z === 4 || z === 10 || z === 15;
-              ctx.fillStyle = isBand ? brass : iron;
-              ctx.beginPath();
-              ctx.arc(cx + forward, cy + oy, rad, 0, Math.PI * 2);
-              ctx.fill();
-              if (t > 0.78) {
-                ctx.fillStyle = '#121316';
-                ctx.beginPath();
-                ctx.arc(cx + forward + 1, cy + oy, rad * 0.56, 0, Math.PI * 2);
-                ctx.fill();
-              }
-            }
-          } else {
-            const rad = (10.5 + tier * 1.4) * taper;
-            const isBand = z === 4 || z === 8 || t > 0.9;
-            ctx.fillStyle = isBand ? brass : iron;
-            ctx.beginPath();
-            ctx.arc(cx + forward, cy, rad, 0, Math.PI * 2);
-            ctx.fill();
-            // Metallic highlight sheen strip
-            ctx.fillStyle = 'rgba(220, 230, 240, 0.25)';
-            ctx.beginPath();
-            ctx.arc(cx + forward - 2, cy - rad * 0.4, rad * 0.3, 0, Math.PI * 2);
-            ctx.fill();
-            // Hollow dark mortar bore
-            if (t > 0.8) {
-              ctx.fillStyle = '#0f1012';
-              ctx.beginPath();
-              ctx.arc(cx + forward + 1.2, cy, rad * 0.58, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          }
-        },
-        { grain: 14 },
-      );
-    }
-
-    // ── FROST TOWER (carved marble-and-basalt plinth, flying ice ribs, faceted quartz spire) ──
-    for (let tier = 0; tier < 3; tier++) {
-      const baseSlices = 19 + tier * 5;
-      const spacing = 1.3;
-      this.assets[`tower_frost_base_${tier}`] = buildStack(
-        `tower_frost_base_${tier}`,
-        64,
-        64,
-        baseSlices,
-        spacing,
-        (ctx, z, t, w, h) => {
-          const cx = w / 2;
-          const cy = h / 2;
-          if (z <= 3) {
-            ctx.fillStyle = '#4a5a68';
-            drawOctagon(ctx, cx, cy, 24 - z * 0.6);
-            ctx.fill();
-            ctx.fillStyle = '#b4d0df';
-            drawOctagon(ctx, cx, cy, 20 - z * 0.4);
-            ctx.fill();
-            // Frost rim dusting
-            if (z <= 1) {
-              ctx.fillStyle = '#e0f4fc';
-              ctx.beginPath();
-              ctx.arc(cx - 18, cy + 12, 4, 0, Math.PI * 2);
-              ctx.arc(cx + 16, cy - 14, 3.8, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          } else if (z < baseSlices - 3) {
-            const r = 18 - t * 3.2;
-            const runeSlice = z % 5 === 0;
-            ctx.fillStyle = runeSlice ? '#5cc4e8' : '#7a8e9e';
-            drawOctagon(ctx, cx, cy, r);
-            ctx.fill();
-            strokeStoneJoints(ctx, cx, cy, r, z);
-
-            // Chiseled marble corner ribs
-            ctx.fillStyle = '#d3e9f5';
-            for (let i = 0; i < 4; i++) {
-              const a = (i * Math.PI) / 2 + Math.PI / 4;
-              ctx.fillRect(
-                cx + Math.cos(a) * (r + 0.5) - 2,
-                cy + Math.sin(a) * (r + 0.5) - 2,
-                4,
-                4,
-              );
-            }
-            if (tier >= 1 && z > 4 && z < baseSlices - 4) {
-              // Sculpted glacial buttress fins
-              ctx.fillStyle = '#8ad8f5';
-              const d = r + 3.2;
-              ctx.fillRect(cx - d - 2, cy - 2, 4.5, 4);
-              ctx.fillRect(cx + d - 2.5, cy - 2, 4.5, 4);
-              ctx.fillRect(cx - 2, cy - d - 2, 4, 4.5);
-              ctx.fillRect(cx - 2, cy + d - 2.5, 4, 4.5);
-            }
-          } else {
-            // Luminous crystal cradle
-            ctx.fillStyle = tier === 2 ? '#e6f9ff' : '#9ee1f7';
-            drawOctagon(ctx, cx, cy, 17.5);
-            ctx.fill();
-            ctx.fillStyle = '#288db8';
-            ctx.beginPath();
-            ctx.arc(cx, cy, 10.5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#ccf2ff';
-            ctx.beginPath();
-            ctx.arc(cx, cy, 6.2, 0, Math.PI * 2);
+            ctx.arc(cx, cy, 8, 0, Math.PI * 2);
             ctx.fill();
           }
         },
         { grain: 16, ao: 0.34 },
       );
 
-      this.assets[`tower_frost_turret_${tier}`] = buildStack(
-        `tower_frost_turret_${tier}`,
-        56,
-        56,
-        15 + tier * 3,
+      this.assets[`tower_archer_turret_${tier}`] = buildStack(
+        `tower_archer_turret_${tier}`,
+        66,
+        66,
+        8 + tier * 1,
         1.2,
-        (ctx, z, t, w, h) => {
+        (ctx, z, _t, w, h) => {
           const cx = w / 2;
           const cy = h / 2;
-          const rad = Math.sin(t * Math.PI) * (10.5 + tier * 2.1) + 2;
+          const bowMat = tier === 2 ? '#ffd052' : tier === 1 ? '#e2ecf5' : '#de9c50';
+          const bowRim = tier === 2 ? '#8c5208' : tier === 1 ? '#2f4359' : '#4a2910';
+          const stock = tier === 2 ? '#c42e25' : tier === 1 ? '#7d4420' : '#73421f';
 
-          // Multi-faceted quartz diamond spire
-          ctx.fillStyle = t > 0.62 ? '#ddf7ff' : '#35aedb';
-          drawPolygon(ctx, cx, cy, rad, 6, Math.PI / 6);
-          ctx.fill();
+          // Low sleek iron swivel ring + rear crank handle
+          if (z <= 2) {
+            ctx.fillStyle = '#2d2823';
+            ctx.beginPath();
+            ctx.arc(cx - 1, cy, 9.2 + tier * 1.1, 0, Math.PI * 2);
+            ctx.fill();
+            strokeContour(ctx, 'rgba(18, 14, 10, 0.55)', 1);
+            ctx.fillStyle = tier === 2 ? '#f5c249' : '#9c8e7c';
+            ctx.fillRect(cx - 14, cy - 2.4, 6, 4.8);
+          }
 
-          // Internal bright crystalline facet wedge
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.58)';
-          ctx.beginPath();
-          ctx.moveTo(cx, cy);
-          ctx.lineTo(cx - rad * 0.85, cy - rad * 0.48);
-          ctx.lineTo(cx + rad * 0.1, cy - rad);
-          ctx.closePath();
-          ctx.fill();
+          if (tier === 2) {
+            // Side-mounted compact gilded quiver drums
+            if (z >= 1 && z <= 4) {
+              ctx.fillStyle = '#9e231b';
+              ctx.beginPath();
+              ctx.arc(cx - 5, cy - 12.5, 3.8, 0, Math.PI * 2);
+              ctx.arc(cx - 5, cy + 12.5, 3.8, 0, Math.PI * 2);
+              ctx.fill();
+              strokeContour(ctx, 'rgba(30, 10, 8, 0.5)', 0.9);
+              ctx.fillStyle = '#fde047';
+              ctx.beginPath();
+              ctx.arc(cx - 5, cy - 12.5, 1.8, 0, Math.PI * 2);
+              ctx.arc(cx - 5, cy + 12.5, 1.8, 0, Math.PI * 2);
+              ctx.fill();
+            }
 
-          // Dark crystalline seam edge
-          ctx.strokeStyle = 'rgba(20, 88, 128, 0.48)';
-          ctx.lineWidth = 1;
-          drawPolygon(ctx, cx, cy, rad, 6, Math.PI / 6);
-          ctx.stroke();
+            // Twin sleek royal-crimson repeating ballista rails
+            if (z >= 2 && z <= 5) {
+              ctx.fillStyle = stock;
+              drawRoundedRect(ctx, cx - 10, cy - 9.8, 30, 5.8, 2);
+              ctx.fill();
+              strokeContour(ctx, 'rgba(38, 12, 10, 0.55)', 0.9);
+              drawRoundedRect(ctx, cx - 10, cy + 4, 30, 5.8, 2);
+              ctx.fill();
+              strokeContour(ctx, 'rgba(38, 12, 10, 0.55)', 0.9);
+              // Gold rail trim
+              ctx.fillStyle = '#f5c249';
+              ctx.fillRect(cx - 8, cy - 4.4, 6, 8.8);
+            }
 
-          if (tier >= 1 && z >= 4 && z <= 10 + tier) {
-            const dist = 12.5 + tier * 2.2;
-            ctx.fillStyle = '#b4eeff';
-            const shardCount = tier === 2 ? 4 : 2;
-            for (let i = 0; i < shardCount; i++) {
-              const a = (i * Math.PI * 2) / shardCount;
-              drawPolygon(ctx, cx + Math.cos(a) * dist, cy + Math.sin(a) * dist, 3.3, 4);
+            // Sweeping laminated golden double bow limbs (distinct flat arched weapon!)
+            if (z >= 2 && z <= 5) {
+              ctx.strokeStyle = bowRim;
+              ctx.lineWidth = 7;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(cx + 6, cy - 23.5);
+              ctx.quadraticCurveTo(cx + 21, cy, cx + 6, cy + 23.5);
+              ctx.stroke();
+              ctx.strokeStyle = bowMat;
+              ctx.lineWidth = 4.2;
+              ctx.stroke();
+              // Glowing ivory wing-tip nocks
+              ctx.fillStyle = '#fff5bd';
+              ctx.beginPath();
+              ctx.arc(cx + 6, cy - 23.5, 2.7, 0, Math.PI * 2);
+              ctx.arc(cx + 6, cy + 23.5, 2.7, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            // Razor-thin bowstring ONLY on the bolt plane (no vertical wall!)
+            if (z === 4) {
+              ctx.strokeStyle = '#fff8e1';
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.moveTo(cx + 6, cy - 22.5);
+              ctx.lineTo(cx - 2, cy);
+              ctx.lineTo(cx + 6, cy + 22.5);
+              ctx.stroke();
+            }
+
+            // Twin loaded heavy gilded bolts extending sharply forward
+            if (z >= 4 && z <= 5) {
+              ctx.fillStyle = '#f5d27a';
+              ctx.fillRect(cx + 1, cy - 8, 24, 2.2);
+              ctx.fillRect(cx + 1, cy + 5.8, 24, 2.2);
+              ctx.fillStyle = '#f8fafc';
+              ctx.beginPath();
+              ctx.moveTo(cx + 31, cy - 6.9);
+              ctx.lineTo(cx + 23, cy - 10.6);
+              ctx.lineTo(cx + 23, cy - 3.2);
+              ctx.closePath();
+              ctx.fill();
+              ctx.beginPath();
+              ctx.moveTo(cx + 31, cy + 6.9);
+              ctx.lineTo(cx + 23, cy + 3.2);
+              ctx.lineTo(cx + 23, cy + 10.6);
+              ctx.closePath();
+              ctx.fill();
+              ctx.fillStyle = '#ef4444';
+              ctx.fillRect(cx - 2, cy - 9.3, 4.4, 4.8);
+              ctx.fillRect(cx - 2, cy + 4.5, 4.4, 4.8);
+            }
+
+            // Low crisp golden gunner crest plate (not a tall dome!)
+            if (z >= 6 && z <= 7) {
+              ctx.fillStyle = '#b8251e';
+              ctx.beginPath();
+              ctx.arc(cx - 2.5, cy, z === 7 ? 3.8 : 5.4, 0, Math.PI * 2);
+              ctx.fill();
+              strokeContour(ctx, 'rgba(30, 10, 8, 0.5)', 0.9);
+              ctx.fillStyle = '#ffe57a';
+              ctx.beginPath();
+              ctx.arc(cx - 2.5, cy, 2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          } else {
+            // Sleek carved crossbow/arbalest stock
+            if (z >= 2 && z <= 5) {
+              ctx.fillStyle = stock;
+              drawRoundedRect(ctx, cx - 12, cy - 4.2, 31, 8.4, 2.2);
+              ctx.fill();
+              strokeContour(ctx, 'rgba(32, 18, 10, 0.55)', 0.9);
+              // Side steel tension stirrup bar at front nose
+              if (tier === 1) {
+                ctx.fillStyle = '#9db4cc';
+                ctx.fillRect(cx + 15, cy - 5.2, 3, 10.4);
+              }
+            }
+
+            // Sweeping laminated bow arms
+            if (z >= 2 && z <= 5) {
+              const span = 17 + tier * 3.5;
+              ctx.strokeStyle = bowRim;
+              ctx.lineWidth = 6.2;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(cx + 5, cy - span);
+              ctx.quadraticCurveTo(cx + 19, cy, cx + 5, cy + span);
+              ctx.stroke();
+              ctx.strokeStyle = bowMat;
+              ctx.lineWidth = 3.6;
+              ctx.stroke();
+              if (tier === 1) {
+                ctx.fillStyle = '#f5c249';
+                ctx.beginPath();
+                ctx.arc(cx + 5, cy - span, 2.5, 0, Math.PI * 2);
+                ctx.arc(cx + 5, cy + span, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+
+            // Razor-thin bowstring ONLY on the bolt plane (z === 4)!
+            if (z === 4) {
+              const span = 17 + tier * 3.5;
+              ctx.strokeStyle = '#fff5dc';
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.moveTo(cx + 5, cy - span + 1);
+              ctx.lineTo(cx - 2.5, cy);
+              ctx.lineTo(cx + 5, cy + span - 1);
+              ctx.stroke();
+            }
+
+            // Gleaming loaded arrow bolt protruding clearly ahead
+            if (z >= 4 && z <= 5) {
+              ctx.fillStyle = '#8c562c';
+              ctx.fillRect(cx - 1, cy - 1.3, 25, 2.6);
+              ctx.fillStyle = '#f8fafc';
+              ctx.beginPath();
+              ctx.moveTo(cx + 30.5, cy);
+              ctx.lineTo(cx + 22.5, cy - 3.8);
+              ctx.lineTo(cx + 22.5, cy + 3.8);
+              ctx.closePath();
+              ctx.fill();
+              ctx.fillStyle = '#ef4444';
+              ctx.fillRect(cx - 4, cy - 3, 4.8, 6);
+            }
+
+            // Low compact pivot latch cap (only 1-2 thin layers)
+            if (z >= 6) {
+              ctx.fillStyle = tier === 1 ? '#d9932e' : '#8a5429';
+              ctx.beginPath();
+              ctx.arc(cx - 3.5, cy, 4.5, 0, Math.PI * 2);
+              ctx.fill();
+              strokeContour(ctx, 'rgba(30, 18, 10, 0.45)', 0.8);
+              ctx.fillStyle = '#f5cf73';
+              ctx.beginPath();
+              ctx.arc(cx - 3.5, cy, 1.9, 0, Math.PI * 2);
               ctx.fill();
             }
           }
         },
-        { directional: false, ao: 0.22 },
+        { directional: true, grain: 5, ao: 0.22 },
+      );
+    }
+
+    // ── MORTAR TOWER (forged gunmetal, hammered copper, glowing volcanic dread-bombard) ──
+    for (let tier = 0; tier < 3; tier++) {
+      const baseSlices = 19 + tier * 5;
+      const spacing = 1.32;
+      this.assets[`tower_mortar_base_${tier}`] = buildStack(
+        `tower_mortar_base_${tier}`,
+        68,
+        68,
+        baseSlices,
+        spacing,
+        (ctx, z, t, w, h) => {
+          const cx = w / 2;
+          const cy = h / 2;
+          const iron = tier === 2 ? '#3d434e' : tier === 1 ? '#525864' : '#656970';
+          const ironAlt = tier === 2 ? '#30353e' : '#4a4f59';
+          const band = tier === 2 ? '#f5b841' : tier === 1 ? '#e07b38' : '#a68259';
+          const bandHi = tier === 2 ? '#ffe17d' : tier === 1 ? '#ffab5e' : '#cca372';
+
+          if (z <= 3) {
+            // Heavy chamfered octagonal armored foundation
+            const expand = (3 - z) * 1.15;
+            ctx.fillStyle = '#24272e';
+            drawOctagon(ctx, cx, cy, 27 + expand);
+            ctx.fill();
+            ctx.fillStyle = iron;
+            drawOctagon(ctx, cx, cy, 24.5 + expand * 0.55);
+            ctx.fill();
+            strokeContour(ctx, 'rgba(16, 18, 22, 0.65)', 1.3);
+            if (z <= 2) {
+              // Chunky tan sandbag cushions around T0 bunker; bolted corner horns on T1/T2
+              if (tier === 0) {
+                ctx.fillStyle = '#c2a270';
+                for (let i = 0; i < 4; i++) {
+                  const a = (i * Math.PI) / 2 + Math.PI / 4;
+                  ctx.beginPath();
+                  ctx.ellipse(
+                    cx + Math.cos(a) * 24,
+                    cy + Math.sin(a) * 24,
+                    6.8,
+                    3.6,
+                    a + Math.PI / 2,
+                    0,
+                    Math.PI * 2,
+                  );
+                  ctx.fill();
+                  strokeContour(ctx, 'rgba(48, 36, 20, 0.45)', 0.9);
+                }
+              } else {
+                // Armored jutting bastion buttresses
+                ctx.fillStyle = tier === 2 ? '#d98f29' : '#6f7785';
+                for (let i = 0; i < 4; i++) {
+                  const a = (i * Math.PI) / 2 + Math.PI / 4;
+                  const bx = cx + Math.cos(a) * (26.5 + expand * 0.4);
+                  const by = cy + Math.sin(a) * (26.5 + expand * 0.4);
+                  ctx.beginPath();
+                  ctx.arc(bx, by, tier === 2 ? 5.6 : 4.8, 0, Math.PI * 2);
+                  ctx.fill();
+                  strokeContour(ctx, 'rgba(20, 16, 12, 0.55)', 1);
+                }
+              }
+            }
+          } else if (z < baseSlices - 3) {
+            const shrink = t * 3.1;
+            const r = 24 - shrink;
+            ctx.fillStyle = z % 3 === 0 ? ironAlt : iron;
+            drawOctagon(ctx, cx, cy, r);
+            ctx.fill();
+            strokeContour(ctx, 'rgba(18, 20, 26, 0.6)', 1.2);
+            strokeStoneJoints(ctx, cx, cy, r, z);
+
+            // Riveted hammered copper / gilded brass reinforcement straps
+            if (
+              z === Math.floor(baseSlices * 0.34) ||
+              z === Math.floor(baseSlices * 0.66) ||
+              (tier >= 1 && z === Math.floor(baseSlices * 0.5))
+            ) {
+              ctx.fillStyle = band;
+              drawOctagon(ctx, cx, cy, r + 2);
+              ctx.fill();
+              strokeContour(ctx, 'rgba(28, 18, 10, 0.55)', 1);
+              ctx.fillStyle = '#fff0b3';
+              for (let i = 0; i < 8; i++) {
+                const a = (i * Math.PI) / 4;
+                ctx.beginPath();
+                ctx.arc(cx + Math.cos(a) * (r + 0.7), cy + Math.sin(a) * (r + 0.7), 1.5, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+
+            // Tier 1+ bolted iron blast-shield fender ribs protruding from 4 sides
+            if (tier >= 1 && z >= 6 && z <= baseSlices - 5) {
+              ctx.fillStyle = tier === 2 ? '#e8a238' : '#7a8391';
+              const d = r + 2.5;
+              ctx.fillRect(cx - d - 2.2, cy - 3.6, 4.4, 7.2);
+              ctx.fillRect(cx + d - 2.2, cy - 3.6, 4.4, 7.2);
+              ctx.fillRect(cx - 3.6, cy - d - 2.2, 7.2, 4.4);
+              ctx.fillRect(cx - 3.6, cy + d - 2.2, 7.2, 4.4);
+            }
+
+            // Tier 2 blazing volcanic furnace grates glowing out each cardinal side
+            if (tier === 2 && z >= 6 && z <= 11) {
+              ctx.fillStyle = '#ff5a14';
+              ctx.fillRect(cx - r - 1.2, cy - 4.2, r * 2 + 2.4, 8.4);
+              ctx.fillRect(cx - 4.2, cy - r - 1.2, 8.4, r * 2 + 2.4);
+              ctx.fillStyle = '#ffe159';
+              ctx.fillRect(cx - r - 0.5, cy - 2, r * 2 + 1, 4);
+              ctx.fillRect(cx - 2, cy - r - 0.5, 4, r * 2 + 1);
+            }
+          } else {
+            // Fortified armored artillery deck + gleaming brass collar + props
+            ctx.fillStyle = bandHi;
+            drawOctagon(ctx, cx, cy, 22);
+            ctx.fill();
+            strokeContour(ctx, 'rgba(26, 18, 10, 0.55)', 1.2);
+            ctx.fillStyle = '#2d3138';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 17.5, 0, Math.PI * 2);
+            ctx.fill();
+            if (tier === 2) {
+              // Subtle glowing magma grate ring inside the dread-bombard turntable
+              ctx.strokeStyle = '#ff6a1a';
+              ctx.lineWidth = 2.6;
+              ctx.beginPath();
+              ctx.arc(cx, cy, 14.2, 0, Math.PI * 2);
+              ctx.stroke();
+            } else {
+              ctx.strokeStyle = '#7b8494';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.arc(cx, cy, 14.5, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+
+            // Playful deck props: red-striped powder keg + glossy black cannonball pyramid
+            if (z >= baseSlices - 2) {
+              // Powder keg
+              ctx.fillStyle = '#854d27';
+              ctx.beginPath();
+              ctx.arc(cx - 12.5, cy + 10.5, 4.4, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = '#ef4444';
+              ctx.lineWidth = 1.6;
+              ctx.stroke();
+              // Stacked iron bombs/cannonballs with glossy specular dots
+              ctx.fillStyle = '#181a1f';
+              ctx.beginPath();
+              ctx.arc(cx - 12.5, cy - 10.5, 3.8, 0, Math.PI * 2);
+              ctx.arc(cx - 15.5, cy - 5.2, 3.6, 0, Math.PI * 2);
+              ctx.arc(cx - 9.2, cy - 6, 3.6, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#a3b3c7';
+              ctx.beginPath();
+              ctx.arc(cx - 13.7, cy - 11.7, 1.4, 0, Math.PI * 2);
+              ctx.arc(cx - 16.5, cy - 6.3, 1.2, 0, Math.PI * 2);
+              ctx.fill();
+              if (tier === 2) {
+                // Extra gilded mega-shell sitting on the right rear
+                ctx.fillStyle = '#f5b841';
+                ctx.beginPath();
+                ctx.arc(cx + 12.5, cy - 10, 3.6, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          }
+        },
+        { grain: 18, ao: 0.36 },
+      );
+
+      this.assets[`tower_mortar_turret_${tier}`] = buildStack(
+        `tower_mortar_turret_${tier}`,
+        68,
+        68,
+        13 + tier * 3,
+        1.22,
+        (ctx, z, t, w, h) => {
+          const cx = w / 2;
+          const cy = h / 2;
+          const iron = tier === 2 ? '#292e36' : '#3a404a';
+          const brass = tier === 2 ? '#ffbe42' : tier === 1 ? '#eb8538' : '#b89468';
+
+          // Chunky oak & riveted iron trunnion carriage
+          if (z < 5) {
+            ctx.fillStyle = tier === 2 ? '#5c3318' : '#6e4526';
+            drawRoundedRect(ctx, cx - 14, cy - 14, 28, 28, 4.5);
+            ctx.fill();
+            strokeContour(ctx, 'rgba(20, 14, 10, 0.55)', 1.1);
+            ctx.fillStyle = '#23262b';
+            ctx.fillRect(cx - 15, cy - 10.5, 30, 3.4);
+            ctx.fillRect(cx - 15, cy + 7.1, 30, 3.4);
+          }
+
+          // Curved front copper/brass blast shield on T1+
+          if (tier >= 1 && z >= 2 && z <= 7) {
+            ctx.strokeStyle = tier === 2 ? '#ffbe42' : '#eb8538';
+            ctx.lineWidth = tier === 2 ? 4.4 : 3.4;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(cx + 2, cy, 13.5, -Math.PI * 0.42, Math.PI * 0.42);
+            ctx.stroke();
+          }
+
+          // Elevated tapered cannon barrel(s)
+          const forward = z * (1.28 + tier * 0.08) - 4.5;
+          const taper = 1 - t * 0.14;
+
+          if (tier === 2) {
+            // Breech ember vents at the rear
+            if (z >= 2 && z <= 5) {
+              ctx.fillStyle = '#ff6a1a';
+              ctx.beginPath();
+              ctx.arc(cx - 10, cy - 6.5, 2.8, 0, Math.PI * 2);
+              ctx.arc(cx - 10, cy + 6.5, 2.8, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            // Twin colossal brass-crowned super-mortar barrels
+            for (const oy of [-7.5, 7.5]) {
+              const rad = (t > 0.88 ? 8.6 : 7.8) * taper;
+              const isBand = z === 4 || z === 10 || t > 0.86;
+              ctx.fillStyle = isBand ? brass : iron;
+              ctx.beginPath();
+              ctx.arc(cx + forward, cy + oy, rad, 0, Math.PI * 2);
+              ctx.fill();
+              strokeContour(ctx, 'rgba(14, 16, 20, 0.55)', 1);
+              // Bright metallic specular streak
+              ctx.fillStyle = 'rgba(255, 240, 200, 0.32)';
+              ctx.beginPath();
+              ctx.arc(cx + forward - 2, cy + oy - rad * 0.38, rad * 0.28, 0, Math.PI * 2);
+              ctx.fill();
+              // Glowing molten amber bore interior!
+              if (t > 0.78) {
+                ctx.fillStyle = '#18100d';
+                ctx.beginPath();
+                ctx.arc(cx + forward + 1.2, cy + oy, rad * 0.58, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ff6a1a';
+                ctx.beginPath();
+                ctx.arc(cx + forward + 1.2, cy + oy, rad * 0.36, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          } else {
+            // Single chunky stubby mortar pot (T0) or flared siege cannon (T1)
+            const flare = t > 0.88 ? 1.12 : 1;
+            const rad = (11 + tier * 1.5) * taper * flare;
+            const isBand = z === 4 || z === 8 || t > 0.86;
+            ctx.fillStyle = isBand ? brass : iron;
+            ctx.beginPath();
+            ctx.arc(cx + forward, cy, rad, 0, Math.PI * 2);
+            ctx.fill();
+            strokeContour(ctx, 'rgba(16, 18, 22, 0.55)', 1.1);
+            // Crisp specular metallic sheen
+            ctx.fillStyle = 'rgba(240, 248, 255, 0.32)';
+            ctx.beginPath();
+            ctx.arc(cx + forward - 2.2, cy - rad * 0.38, rad * 0.3, 0, Math.PI * 2);
+            ctx.fill();
+            // Deep hollow dark mortar bore
+            if (t > 0.8) {
+              ctx.fillStyle = '#0d0e12';
+              ctx.beginPath();
+              ctx.arc(cx + forward + 1.2, cy, rad * 0.58, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        },
+        { grain: 10, ao: 0.28 },
+      );
+    }
+
+    // ── FROST TOWER (alabaster marble, deep sapphire, luminous aurora crystal spire) ──
+    for (let tier = 0; tier < 3; tier++) {
+      const baseSlices = 20 + tier * 5;
+      const spacing = 1.32;
+      this.assets[`tower_frost_base_${tier}`] = buildStack(
+        `tower_frost_base_${tier}`,
+        66,
+        66,
+        baseSlices,
+        spacing,
+        (ctx, z, t, w, h) => {
+          const cx = w / 2;
+          const cy = h / 2;
+          const marble = tier === 2 ? '#edf8ff' : '#d8edf9';
+          const sapphire = tier === 2 ? '#234e7d' : '#35668f';
+          const runeCyan = '#38e8ff';
+          const goldTrim = '#f5d061';
+
+          if (z <= 3) {
+            // Frosted sapphire & alabaster octagonal foundation with snowdrifts
+            ctx.fillStyle = sapphire;
+            drawOctagon(ctx, cx, cy, 25.5 - z * 0.55);
+            ctx.fill();
+            strokeContour(ctx, 'rgba(14, 34, 58, 0.58)', 1.2);
+            ctx.fillStyle = marble;
+            drawOctagon(ctx, cx, cy, 21.5 - z * 0.4);
+            ctx.fill();
+            if (z <= 1) {
+              // Sparkling frosty cyan ice puddle & snow mounds around base
+              ctx.fillStyle = '#b8f3ff';
+              ctx.beginPath();
+              ctx.arc(cx - 19, cy + 13, 5, 0, Math.PI * 2);
+              ctx.arc(cx + 17.5, cy - 14.5, 4.4, 0, Math.PI * 2);
+              ctx.arc(cx + 15, cy + 17, 3.8, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath();
+              ctx.arc(cx - 19.5, cy + 12.2, 2.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          } else if (z < baseSlices - 3) {
+            const r = 18.5 - t * 2.8;
+            const isRune = z % 5 === 0 || (tier === 2 && z % 4 === 0);
+            ctx.fillStyle = isRune ? runeCyan : z % 2 === 0 ? '#5c8cb5' : sapphire;
+            drawOctagon(ctx, cx, cy, r);
+            ctx.fill();
+            strokeContour(ctx, 'rgba(16, 36, 62, 0.5)', 1.1);
+
+            // Chiseled alabaster corner ribs (gilded silver-gold on T2!)
+            ctx.fillStyle = tier === 2 && z % 6 === 0 ? goldTrim : marble;
+            for (let i = 0; i < 4; i++) {
+              const a = (i * Math.PI) / 2 + Math.PI / 4;
+              ctx.fillRect(
+                cx + Math.cos(a) * (r + 0.6) - 2.3,
+                cy + Math.sin(a) * (r + 0.6) - 2.3,
+                4.6,
+                4.6,
+              );
+            }
+            if (tier >= 1 && z > 4 && z < baseSlices - 4) {
+              // Sweeping sculpted glacial flying buttresses / spire pylons
+              const finDist = r + (tier === 2 ? 4.4 : 3.4);
+              ctx.fillStyle = tier === 2 && z > baseSlices - 8 ? goldTrim : '#7be8ff';
+              ctx.fillRect(cx - finDist - 2.2, cy - 2.6, 4.8, 5.2);
+              ctx.fillRect(cx + finDist - 2.6, cy - 2.6, 4.8, 5.2);
+              ctx.fillRect(cx - 2.6, cy - finDist - 2.2, 5.2, 4.8);
+              ctx.fillRect(cx - 2.6, cy + finDist - 2.6, 5.2, 4.8);
+            }
+          } else {
+            // Ornate luminous crystal chalice cradle
+            ctx.fillStyle = tier === 2 ? goldTrim : '#c8f3ff';
+            drawOctagon(ctx, cx, cy, 19);
+            ctx.fill();
+            strokeContour(ctx, 'rgba(14, 52, 82, 0.55)', 1.1);
+            ctx.fillStyle = '#0e6d9e';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 13.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = runeCyan;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 9.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#eefcff';
+            drawStar(ctx, cx, cy, 7.2, 3, 4);
+            ctx.fill();
+            // Four delicate curved cradle prongs holding the crystal aura
+            if (t > 0.94 && tier >= 1) {
+              ctx.fillStyle = tier === 2 ? goldTrim : marble;
+              for (let i = 0; i < 4; i++) {
+                const a = (i * Math.PI) / 2 + Math.PI / 4;
+                ctx.beginPath();
+                ctx.arc(cx + Math.cos(a) * 16.5, cy + Math.sin(a) * 16.5, 3, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          }
+        },
+        { grain: 10, ao: 0.26 },
+      );
+
+      this.assets[`tower_frost_turret_${tier}`] = buildStack(
+        `tower_frost_turret_${tier}`,
+        68,
+        68,
+        22 + tier * 4,
+        1.18,
+        (ctx, z, t, w, h) => {
+          const cx = w / 2;
+          const cy = h / 2;
+
+          // Razor-sharp hexagonal/octagonal bipyramid diamond spire!
+          const waist = 0.3;
+          const maxR = 11.2 + tier * 1.4;
+          const rad =
+            t <= waist
+              ? 1.5 + (t / waist) * (maxR - 1.5)
+              : Math.max(0.9, ((1 - t) / (1 - waist)) * maxR);
+
+          // Rich jewel-tone sapphire-to-electric-cyan-to-diamond-white gradient
+          ctx.fillStyle =
+            t > 0.84 ? '#ffffff' : t > 0.58 ? '#8ef0ff' : t > 0.3 ? '#24c4f5' : '#0f7bb8';
+          drawPolygon(ctx, cx, cy, rad, tier === 2 ? 6 : 6, Math.PI / 6);
+          ctx.fill();
+
+          // Sharp crystalline specular facet wedge on NW face
+          if (rad > 2.2) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(cx - rad * 0.86, cy - rad * 0.44);
+            ctx.lineTo(cx + rad * 0.08, cy - rad);
+            ctx.closePath();
+            ctx.fill();
+            // Deep cool sapphire facet on SE face for crisp gemstone contrast
+            ctx.fillStyle = 'rgba(8, 56, 108, 0.38)';
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(cx + rad * 0.86, cy + rad * 0.44);
+            ctx.lineTo(cx - rad * 0.08, cy + rad);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          drawPolygon(ctx, cx, cy, rad, 6, Math.PI / 6);
+          strokeContour(ctx, 'rgba(10, 56, 98, 0.65)', 1.15);
+
+          // Cleanly separated floating diamond ice shards orbiting in negative space!
+          if (tier >= 1 && z >= 6 && z <= 13 + tier) {
+            const st = (z - 6) / Math.max(1, 7 + tier);
+            const sr = Math.sin(st * Math.PI) * 3.8 + 1;
+            const dist = 19.5 + tier * 2;
+            const shardCount = tier === 2 ? 4 : 2;
+            for (let i = 0; i < shardCount; i++) {
+              const a = (i * Math.PI * 2) / shardCount;
+              const sx = cx + Math.cos(a) * dist;
+              const sy = cy + Math.sin(a) * dist;
+              ctx.fillStyle = st > 0.65 ? '#ffffff' : i % 2 === 0 ? '#7aeaff' : '#c9f8ff';
+              drawPolygon(ctx, sx, sy, sr, 4);
+              ctx.fill();
+              strokeContour(ctx, 'rgba(10, 68, 118, 0.6)', 0.9);
+            }
+          }
+
+          // Tier 2 delicate glowing gold-and-cyan halo ring orbiting cleanly around the upper spire
+          if (tier === 2 && z === 19) {
+            ctx.strokeStyle = '#6beeff';
+            ctx.lineWidth = 2.1;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 17, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 14.5, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        },
+        { directional: false, ao: 0.14 },
       );
     }
 
@@ -1001,10 +1411,10 @@ export class SpriteStackRenderer {
       (ctx, z, _t, w, h) => {
         const cx = w / 2;
         const cy = h / 2;
-        const stone = '#a39d90';
-        const darkStone = '#666056';
-        const slate = '#2d5878';
-        const slateLight = '#3c7196';
+        const stone = '#ddd4c0';
+        const darkStone = '#524b40';
+        const slate = '#2260a3';
+        const slateLight = '#3a86d6';
         const corners: ReadonlyArray<[number, number]> = [
           [-29, -27],
           [29, -27],
@@ -1139,79 +1549,120 @@ export class SpriteStackRenderer {
             ctx.fillRect(cx + 13, cy - 2.5, 2.5, 5);
           }
         } else {
-          // Shingled central slate hip roof + brass finial ridge
-          const rr = Math.max(2, 16.5 - (z - 32) * 2.5);
-          ctx.fillStyle = z % 2 === 0 ? slateLight : slate;
+          // Crisp royal-blue shingled pyramid hip roof + gleaming gold finial spire
+          const rr = Math.max(1.8, 17 - (z - 32) * 2.8);
+          ctx.fillStyle = z % 2 === 0 ? '#2b70bd' : '#1b4f8c';
           drawRoundedRect(ctx, cx - rr, cy - rr, rr * 2, rr * 2, 2);
           ctx.fill();
+          strokeContour(ctx, 'rgba(12, 28, 56, 0.45)', 0.9);
           if (z >= 36) {
-            ctx.fillStyle = '#f0c45d';
-            ctx.fillRect(cx - 2.5, cy - 2.5, 5, 5);
+            ctx.fillStyle = '#f5c249';
+            drawStar(ctx, cx, cy, z === 37 ? 4.2 : 3.2, 1.5, 4);
+            ctx.fill();
           }
         }
       },
-      { grain: 30, ao: 0.42 },
+      { grain: 22, ao: 0.36 },
     );
 
-    // ── SPAWN PORTAL ARCH (ancient obsidian/granite monolith arch with glowing magma core) ──
+    // ── SPAWN PORTAL ARCH (horned obsidian monster gate framing a wide blazing vortex rift) ──
     this.assets['spawn_portal'] = buildStack(
       'spawn_portal',
-      74,
-      74,
-      30,
+      80,
+      80,
+      32,
       1.32,
       (ctx, z, _t, w, h) => {
         const cx = w / 2;
         const cy = h / 2;
-        if (z <= 3) {
-          ctx.fillStyle = '#38322e';
-          drawRoundedRect(ctx, cx - 25, cy - 30, 50, 60, 7);
+        if (z <= 4) {
+          // Wide craggy basalt dais + mossy boulders framing the gate flanks
+          ctx.fillStyle = '#241c2c';
+          drawOctagon(ctx, cx, cy, 32 - z * 0.9);
           ctx.fill();
-          ctx.fillStyle = '#524b45';
-          drawRoundedRect(ctx, cx - 22, cy - 27, 44, 54, 5);
+          strokeContour(ctx, 'rgba(14, 8, 22, 0.65)', 1.2);
+          ctx.fillStyle = '#40344c';
+          drawOctagon(ctx, cx, cy, 26 - z * 0.7);
           ctx.fill();
-        } else if (z <= 19) {
-          // Carved twin pillars with beveled stone ribs
-          const stone = z % 3 === 0 ? '#4d4642' : '#5e5650';
-          ctx.fillStyle = stone;
-          drawRoundedRect(ctx, cx - 12, cy - 28, 24, 14, 3);
-          ctx.fill();
-          drawRoundedRect(ctx, cx - 12, cy + 14, 24, 14, 3);
-          ctx.fill();
-
-          // Dark rune trim & ember vents
-          ctx.fillStyle = '#f97316';
-          ctx.fillRect(cx + 8, cy - 22, 3, 4);
-          ctx.fillRect(cx + 8, cy + 18, 3, 4);
-
-          // Layered blazing portal core inside the arch
-          if (z >= 5 && z <= 18) {
-            ctx.fillStyle = z % 2 === 0 ? '#dc2626' : '#ea580c';
-            ctx.fillRect(cx - 4, cy - 14, 8, 28);
-            ctx.fillStyle = '#fb923c';
-            ctx.fillRect(cx - 2.5, cy - 10, 5, 20);
-            ctx.fillStyle = '#fef08a';
-            ctx.fillRect(cx - 1.2, cy - 6, 2.4, 12);
+          // Scorched stone stepping path leading East out of portal
+          if (z <= 2) {
+            ctx.fillStyle = '#5c4b42';
+            ctx.fillRect(cx + 2, cy - 11, 24, 22);
+            ctx.fillStyle = '#ff6a1a';
+            ctx.fillRect(cx - 3, cy - 13, 6, 26);
           }
-        } else if (z <= 25) {
-          // Heavy carved keystone lintel
-          ctx.fillStyle = '#575049';
-          drawRoundedRect(ctx, cx - 13, cy - 29, 26, 58, 6);
+          // Flanking dark basalt rock outcrops
+          if (z <= 3) {
+            ctx.fillStyle = '#33293d';
+            ctx.beginPath();
+            ctx.arc(cx - 6, cy - 28, 7.5 - z, 0, Math.PI * 2);
+            ctx.arc(cx - 6, cy + 28, 7.5 - z, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#527a39';
+            ctx.beginPath();
+            ctx.arc(cx - 10, cy - 25, 3.8, 0, Math.PI * 2);
+            ctx.arc(cx - 10, cy + 25, 3.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (z <= 20) {
+          const pt = (z - 4) / 16;
+          const curve = pt * 6;
+          // Twin heavy sculpted obsidian gate pillars curving slightly inward
+          const stone = z % 3 === 0 ? '#32283d' : '#463854';
+          ctx.fillStyle = stone;
+          drawRoundedRect(ctx, cx - 10, cy - 29 + curve, 19, 13, 3.5);
           ctx.fill();
-          ctx.fillStyle = '#736b63';
-          drawRoundedRect(ctx, cx - 10, cy - 24, 20, 48, 4);
+          strokeContour(ctx, 'rgba(14, 8, 22, 0.65)', 1.1);
+          drawRoundedRect(ctx, cx - 10, cy + 16 - curve, 19, 13, 3.5);
+          ctx.fill();
+          strokeContour(ctx, 'rgba(14, 8, 22, 0.65)', 1.1);
+
+          // Bright glowing rune glyphs along front & side faces of both pillars
+          if (z % 3 === 1) {
+            ctx.fillStyle = '#ff8b26';
+            ctx.fillRect(cx + 6.5, cy - 24 + curve, 3.2, 4);
+            ctx.fillRect(cx + 6.5, cy + 20 - curve, 3.2, 4);
+          }
+
+          // Wide blazing swirling fiery-magenta rift clearly exposed in the archway!
+          const rx = cx + 1;
+          const ryOpen = Math.max(8, 17 - curve * 0.7);
+          ctx.fillStyle = z % 2 === 0 ? '#9333ea' : '#db2777';
+          ctx.beginPath();
+          ctx.ellipse(rx, cy, 7.5, ryOpen, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = '#f97316';
-          ctx.fillRect(cx - 2.5, cy - 17, 5, 34);
-        } else {
-          // Weathered mossy stepped cap
-          const r = Math.max(5, 26 - (z - 25) * 4.5);
-          ctx.fillStyle = z >= 28 ? '#5d8a43' : '#6e665c';
-          drawRoundedRect(ctx, cx - 10, cy - r, 20, r * 2, 4);
+          ctx.beginPath();
+          ctx.ellipse(rx + 1.5, cy, 5.2, ryOpen * 0.76, 0, 0, Math.PI * 2);
           ctx.fill();
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.ellipse(rx + 2, cy, 2.8, ryOpen * 0.48, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (z <= 26) {
+          // Sculpted curved arched horns flaring outward from both sides of the crown
+          const ht = (z - 20) / 6;
+          ctx.fillStyle = z === 26 ? '#5e4b70' : '#3a2e47';
+          drawRoundedRect(ctx, cx - 9, cy - 21 + ht * 5, 17, 42 - ht * 10, 5);
+          ctx.fill();
+          strokeContour(ctx, 'rgba(14, 8, 22, 0.6)', 1.1);
+          // Dramatic jagged obsidian horn tips sweeping up & outward
+          ctx.fillStyle = ht > 0.6 ? '#e879f9' : '#261d30';
+          ctx.beginPath();
+          ctx.arc(cx - 2 + ht * 5, cy - 22 - ht * 5, Math.max(2, 5.5 - ht * 2.8), 0, Math.PI * 2);
+          ctx.arc(cx - 2 + ht * 5, cy + 22 + ht * 5, Math.max(2, 5.5 - ht * 2.8), 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Floating luminous diamond rift keystone hovering above the horned arch!
+          const kt = (z - 26) / 5;
+          const kr = Math.sin(kt * Math.PI) * 6.5 + 1.2;
+          ctx.fillStyle = kt > 0.6 ? '#fef08a' : '#ff7b1a';
+          drawStar(ctx, cx + 1, cy, kr, kr * 0.48, 4);
+          ctx.fill();
+          strokeContour(ctx, 'rgba(120, 20, 100, 0.65)', 1);
         }
       },
-      { grain: 26, ao: 0.42 },
+      { grain: 16, ao: 0.34 },
     );
 
     // ── ENEMY: SWARMER (detailed 6-legged metallic crimson scarab) ──
