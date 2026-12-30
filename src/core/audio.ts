@@ -353,4 +353,69 @@ export class SoundEngine {
       osc.stop(t + i * 0.14 + 0.38);
     });
   }
+
+  public playWarhorn(): void {
+    const ctx = this.ensureReady();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const freqs = [146.83, 220, 293.66];
+    freqs.forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(f * 0.94, t);
+      osc.frequency.linearRampToValueAtTime(f * 1.03, t + 0.14);
+      osc.frequency.linearRampToValueAtTime(f, t + 0.55);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(480 + idx * 140, t);
+      filter.frequency.exponentialRampToValueAtTime(920, t + 0.22);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.06, t + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.62);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.65);
+    });
+  }
+
+  public playBarrage(): void {
+    const ctx = this.ensureReady();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    for (let i = 0; i < 4; i++) {
+      const delay = i * 0.045;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(920 - i * 80, t + delay);
+      osc.frequency.exponentialRampToValueAtTime(210, t + delay + 0.12);
+      gain.gain.setValueAtTime(0.075, t + delay);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + delay + 0.14);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t + delay);
+      osc.stop(t + delay + 0.15);
+    }
+    this.playExplosion(false);
+  }
+
+  public playSpawnUnit(): void {
+    const ctx = this.ensureReady();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(220, t);
+    osc.frequency.exponentialRampToValueAtTime(360, t + 0.07);
+    gain.gain.setValueAtTime(0.055, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.1);
+  }
 }

@@ -23,6 +23,16 @@ import {
   calculateMitigatedDamage,
   getEffectiveEnemySpeed,
 } from './entities/enemies';
+import {
+  computeRoomCode,
+  getBreachEssenceReward,
+  getSiegePhase,
+  MP_BREACH_ESSENCE_PER_LIFE,
+  MP_UNIT_CARDS,
+  MP_UNIT_ORDER,
+  sanitizePlayerName,
+  sanitizeRoomCode,
+} from './shared/mpRules';
 import { EnemyEntity, EnemyType, TargetingMode, TILE_SIZE, TowerEntity, TowerType } from './types';
 
 function makeTower(overrides: Partial<TowerEntity> = {}): TowerEntity {
@@ -202,4 +212,28 @@ test('wave schedule and early-send gold bonus scale correctly', () => {
 
   assert.equal(calculateEarlySendBonus(0, 16, 2), 0);
   assert.ok(calculateEarlySendBonus(16, 16, 2) > calculateEarlySendBonus(8, 16, 2));
+});
+
+test('multiplayer unit cards, siege phases, and sanitization helpers work properly', () => {
+  assert.equal(MP_UNIT_ORDER.length, 4);
+  assert.ok(MP_UNIT_CARDS[EnemyType.Boss].cost > MP_UNIT_CARDS[EnemyType.Tank].cost);
+  assert.ok(MP_UNIT_CARDS[EnemyType.Boss].incomeGain > MP_UNIT_CARDS[EnemyType.Swarmer].incomeGain);
+
+  const p1 = getSiegePhase(10);
+  const p4 = getSiegePhase(200);
+  assert.equal(p1.phase, 1);
+  assert.equal(p4.phase, 4);
+  assert.ok(p4.hpScale > p1.hpScale);
+  assert.ok(p4.defenderIncomeBonus > p1.defenderIncomeBonus);
+
+  const code = computeRoomCode();
+  assert.equal(code.length, 4);
+  assert.equal(sanitizeRoomCode('ab-9!z'), 'AB9Z');
+  assert.equal(sanitizePlayerName('   Alpha   ', 'Fallback'), 'Alpha');
+  assert.equal(sanitizePlayerName('   ', 'Fallback'), 'Fallback');
+
+  assert.equal(getBreachEssenceReward(1), MP_BREACH_ESSENCE_PER_LIFE);
+  assert.equal(getBreachEssenceReward(5), MP_BREACH_ESSENCE_PER_LIFE * 5);
+  assert.equal(getBreachEssenceReward(0), 0);
+  assert.equal(getBreachEssenceReward(-3), 0);
 });

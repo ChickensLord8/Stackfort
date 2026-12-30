@@ -119,6 +119,7 @@ export interface EnemyEntity {
   slowTimer: number;
   slowFactor: number;
   slowResist: number;
+  hasteTimer?: number;
   hitFlash: number;
   walkPhase: number;
   squash: number;

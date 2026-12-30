@@ -98,11 +98,15 @@ export class GameEngine {
   private resizeObserver: ResizeObserver | null = null;
   private camera: CameraTransform = { offsetX: 0, offsetY: 0, scale: 1, cssWidth: 1280, cssHeight: 720 };
 
-  constructor(canvas: HTMLCanvasElement, onHudUpdate: (snapshot: HudSnapshot) => void) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    onHudUpdate: (snapshot: HudSnapshot) => void,
+    sharedRenderer?: GameRenderer,
+  ) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d')!;
     this.onHudUpdate = onHudUpdate;
-    this.renderer = new GameRenderer();
+    this.renderer = sharedRenderer ?? new GameRenderer();
     this.particles = new ParticleSystem();
     this.sound = new SoundEngine();
     this.map = createValleyMap();

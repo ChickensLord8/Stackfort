@@ -1,0 +1,169 @@
+import { EnemyType, GRID_COLS, GRID_ROWS, TILE_SIZE, TowerType } from '../types';
+
+export type PlayerRole = 'defender' | 'attacker';
+export type GameMode = 'solo' | 'multiplayer';
+export type RoomPhase = 'lobby' | 'countdown' | 'playing' | 'ended';
+
+export interface UnitSendCard {
+  type: EnemyType;
+  name: string;
+  hotkey: string;
+  cost: number;
+  countPerSend: number;
+  spawnSpacing: number; // seconds between units in a single send
+  incomeGain: number; // permanent Essence/sec increase per send
+  rewardGold: number; // gold bounty to defender per unit killed
+  role: string;
+  accentColor: string;
+}
+
+export const MP_UNIT_CARDS: Record<EnemyType, UnitSendCard> = {
+  [EnemyType.Swarmer]: {
+    type: EnemyType.Swarmer,
+    name: 'Swarmer Pack',
+    hotkey: '1',
+    cost: 18,
+    countPerSend: 2,
+    spawnSpacing: 0.24,
+    incomeGain: 1.4,
+    rewardGold: 6,
+    role: '2x fast swarm · +1.4/s',
+    accentColor: '#ef4444',
+  },
+  [EnemyType.Raider]: {
+    type: EnemyType.Raider,
+    name: 'Raider',
+    hotkey: '2',
+    cost: 30,
+    countPerSend: 1,
+    spawnSpacing: 0,
+    incomeGain: 2.3,
+    rewardGold: 11,
+    role: 'Balanced armor · +2.3/s',
+    accentColor: '#f97316',
+  },
+  [EnemyType.Tank]: {
+    type: EnemyType.Tank,
+    name: 'Iron Tank',
+    hotkey: '3',
+    cost: 66,
+    countPerSend: 1,
+    spawnSpacing: 0,
+    incomeGain: 4.5,
+    rewardGold: 24,
+    role: 'Heavy shield · +4.5/s',
+    accentColor: '#64748b',
+  },
+  [EnemyType.Boss]: {
+    type: EnemyType.Boss,
+    name: 'Dreadnought',
+    hotkey: '4',
+    cost: 180,
+    countPerSend: 1,
+    spawnSpacing: 0,
+    incomeGain: 10.5,
+    rewardGold: 85,
+    role: '5-life boss · +10.5/s',
+    accentColor: '#c026d3',
+  },
+};
+
+export const MP_UNIT_ORDER: EnemyType[] = [
+  EnemyType.Swarmer,
+  EnemyType.Raider,
+  EnemyType.Tank,
+  EnemyType.Boss,
+];
+
+// Core 1v1 match tuning (fast, tense, explosive 2–4 min matches)
+export const MP_MATCH_DURATION = 240; // 4:00 siege timer — defender wins if castle survives
+export const MP_COUNTDOWN_DURATION = 3; // seconds before match begins once both players are in
+export const MP_INITIAL_LIVES = 20;
+export const MP_INITIAL_DEFENDER_GOLD = 240;
+export const MP_INITIAL_DEFENDER_INCOME = 4.2; // passive gold/sec
+export const MP_INITIAL_ATTACKER_ESSENCE = 160;
+export const MP_INITIAL_ATTACKER_INCOME = 9.5; // base essence/sec
+
+export const MP_MAX_ACTIVE_ENEMIES = 65; // fairness + smooth 60fps cap
+export const MP_SEND_QUEUE_MAX = 24;
+
+// Active tactical abilities (Hotkey Q)
+export const MP_BARRAGE_COST = 55;
+export const MP_BARRAGE_COOLDOWN = 16;
+export const MP_BARRAGE_RADIUS = 1.65; // tiles
+export const MP_BARRAGE_DAMAGE = 52;
+
+export const MP_HASTE_COST = 55;
+export const MP_HASTE_COOLDOWN = 16;
+export const MP_HASTE_DURATION = 4.5;
+export const MP_HASTE_MULTIPLIER = 1.48; // +48% speed surge
+
+export const MP_BREACH_ESSENCE_PER_LIFE = 20;
+
+export function getBreachEssenceReward(livesCost: number): number {
+  return Math.max(0, Math.round(livesCost * MP_BREACH_ESSENCE_PER_LIFE));
+}
+
+export interface SiegePhaseInfo {
+  phase: number; // 1..4
+  label: string;
+  hpScale: number;
+  defenderIncomeBonus: number;
+  attackerIncomeBonus: number;
+}
+
+export function getSiegePhase(elapsedSec: number): SiegePhaseInfo {
+  if (elapsedSec < 45) {
+    return { phase: 1, label: 'Skirmish', hpScale: 1.0, defenderIncomeBonus: 0, attackerIncomeBonus: 0 };
+  }
+  if (elapsedSec < 105) {
+    return { phase: 2, label: 'Siege', hpScale: 1.22, defenderIncomeBonus: 2.0, attackerIncomeBonus: 2.5 };
+  }
+  if (elapsedSec < 170) {
+    return { phase: 3, label: 'Onslaught', hpScale: 1.5, defenderIncomeBonus: 4.5, attackerIncomeBonus: 5.5 };
+  }
+  return { phase: 4, label: 'Sudden Death', hpScale: 1.85, defenderIncomeBonus: 8.0, attackerIncomeBonus: 9.5 };
+}
+
+export function computeRoomCode(rng: () => number = Math.random): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 4; i++) {
+    code += alphabet[Math.floor(rng() * alphabet.length)];
+  }
+  return code;
+}
+
+export function sanitizeRoomCode(raw: string): string {
+  return raw
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 4);
+}
+
+export function sanitizePlayerName(raw: string, fallback: string): string {
+  const trimmed = raw.trim().replace(/\s+/g, ' ').slice(0, 18);
+  return trimmed.length > 0 ? trimmed : fallback;
+}
+
+export function isValidTowerType(value: unknown): value is TowerType {
+  return value === TowerType.Archer || value === TowerType.Mortar || value === TowerType.Frost;
+}
+
+export function isValidEnemyType(value: unknown): value is EnemyType {
+  return (
+    value === EnemyType.Swarmer ||
+    value === EnemyType.Raider ||
+    value === EnemyType.Tank ||
+    value === EnemyType.Boss
+  );
+}
+
+export function clampWorldCoord(x: number, y: number): { x: number; y: number } {
+  const maxX = GRID_COLS * TILE_SIZE;
+  const maxY = GRID_ROWS * TILE_SIZE;
+  return {
+    x: Math.max(0, Math.min(maxX, x)),
+    y: Math.max(0, Math.min(maxY, y)),
+  };
+}

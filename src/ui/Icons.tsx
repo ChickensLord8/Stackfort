@@ -150,3 +150,97 @@ export function SellIcon({ className = 'w-4 h-4' }: { className?: string }) {
     </svg>
   );
 }
+
+export function ShieldIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <path
+        d="M12 3l7.5 3v5.6c0 4.9-3.2 8.2-7.5 9.4-4.3-1.2-7.5-4.5-7.5-9.4V6L12 3z"
+        fill="#3b82f6"
+        stroke="#13223b"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path d="M12 6.5v11.2M8.2 10.4h7.6" stroke="#fde047" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function SwordFlameIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <path
+        d="M12 2.5c2.6 3 5.5 5.6 5.5 9.8A5.5 5.5 0 0 1 12 18a5.5 5.5 0 0 1-5.5-5.7c0-2.1 1-4.1 2.2-5.4-.1 1.6.7 2.4 1.5 2.4 0-2.5.7-4.8 1.8-6.8z"
+        fill="#f97316"
+        stroke="#3b1507"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M12 10.5c1.1 1.2 2.2 2.2 2.2 3.8a2.2 2.2 0 1 1-4.4 0c0-1.6 1.1-2.6 2.2-3.8z"
+        fill="#fde047"
+      />
+    </svg>
+  );
+}
+
+export function EssenceIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <polygon points="12,2.5 20,12 12,21.5 4,12" fill="#f97316" stroke="#361408" strokeWidth="1.8" strokeLinejoin="round" />
+      <polygon points="12,5.5 16.5,12 12,17 7.5,12" fill="#fde047" />
+    </svg>
+  );
+}
+
+export function BarrageIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" aria-hidden="true">
+      <path d="M6 4l6 11M12 3l6 11M10 13l2 4 2-4" stroke="#fb923c" />
+      <circle cx="12" cy="18.5" r="3" stroke="#fde047" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+export function EnemyUnitIcon({ type, className = 'w-8 h-8' }: { type: string; className?: string }) {
+  if (type === 'swarmer') {
+    return (
+      <svg viewBox="0 0 36 36" className={className} aria-hidden="true">
+        <ellipse cx="14" cy="21" rx="8" ry="6" fill="#c93e30" stroke="#220e0b" strokeWidth="1.8" />
+        <ellipse cx="23" cy="17" rx="7" ry="5.5" fill="#e25243" stroke="#220e0b" strokeWidth="1.8" />
+        <circle cx="26" cy="15.5" r="1.4" fill="#fde047" />
+        <path d="M19 12l2-4M25 12l2-4" stroke="#220e0b" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (type === 'raider') {
+    return (
+      <svg viewBox="0 0 36 36" className={className} aria-hidden="true">
+        <rect x="11" y="13" width="14" height="15" rx="4" fill="#c95c34" stroke="#24130b" strokeWidth="1.8" />
+        <circle cx="18" cy="11" r="5" fill="#8f98a3" stroke="#1c2026" strokeWidth="1.8" />
+        <path d="M18 4l4 4-4 1z" fill="#ef4444" />
+        <rect x="22" y="15" width="7" height="10" rx="2" fill="#e2a84b" stroke="#241807" strokeWidth="1.6" />
+      </svg>
+    );
+  }
+  if (type === 'tank') {
+    return (
+      <svg viewBox="0 0 36 36" className={className} aria-hidden="true">
+        <rect x="6" y="21" width="24" height="7" rx="3" fill="#2c3138" stroke="#111317" strokeWidth="1.8" />
+        <rect x="8" y="13" width="20" height="11" rx="2" fill="#5c6670" stroke="#171b20" strokeWidth="1.8" />
+        <rect x="12" y="8" width="12" height="7" rx="2" fill="#7c8794" stroke="#171b20" strokeWidth="1.8" />
+        <circle cx="14" cy="24.5" r="2" fill="#94a3b8" />
+        <circle cx="22" cy="24.5" r="2" fill="#94a3b8" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 36 36" className={className} aria-hidden="true">
+      <rect x="7" y="12" width="22" height="17" rx="4" fill="#6d2248" stroke="#210914" strokeWidth="2" />
+      <path d="M11 12L6 5l8 4M25 12l5-7-8 4" fill="#f59e0b" stroke="#2e1804" strokeWidth="1.6" strokeLinejoin="round" />
+      <circle cx="14" cy="19" r="2.2" fill="#fde047" />
+      <circle cx="22" cy="19" r="2.2" fill="#fde047" />
+      <rect x="12" y="24" width="12" height="2.6" rx="1" fill="#fb923c" />
+    </svg>
+  );
+}

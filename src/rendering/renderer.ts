@@ -37,6 +37,8 @@ export interface RenderState {
   shakeY: number;
   particles: ParticleSystem;
   baseHitFlash: number;
+  barrageAimWorld?: { x: number; y: number } | null;
+  barrageRadiusPx?: number;
 }
 
 interface DrawItem {
@@ -678,6 +680,31 @@ export class GameRenderer {
       this.renderBuildPreview(ctx, state);
     }
 
+    // 10b. Defender Arrow Rain Barrage aiming reticle (multiplayer active ability)
+    if (state.phase === GamePhase.Playing && state.barrageAimWorld) {
+      const rp = state.barrageRadiusPx ?? 88;
+      const bp = state.barrageAimWorld;
+      ctx.save();
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.2)';
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 2.6;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.arc(bp.x, bp.y, rp, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(bp.x - 10, bp.y);
+      ctx.lineTo(bp.x + 10, bp.y);
+      ctx.moveTo(bp.x, bp.y - 10);
+      ctx.lineTo(bp.x, bp.y + 10);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // 11. Selected tower range ring + subtle base halo
     if (state.phase === GamePhase.Playing && state.selectedTower) {
       this.renderSelectedTowerRing(ctx, state.selectedTower);
@@ -1279,6 +1306,19 @@ export class GameRenderer {
     const scale = e.dead ? 0.95 + (1 - alpha) * 0.25 : 1;
     const sx = e.dead ? 1 + (1 - alpha) * 0.35 : 1 + e.squash * 0.22;
     const sy = e.dead ? Math.max(0.25, alpha) : 1 - e.squash * 0.16;
+
+    // Fiery golden Warhorn Haste aura beneath surged invaders
+    if (!e.dead && e.hasteTimer && e.hasteTimer > 0) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(251, 146, 60, 0.85)';
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.2)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(e.x, e.y + 2, e.type === EnemyType.Boss ? 24 : e.type === EnemyType.Tank ? 18 : 13, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
 
     this.stacks.drawStack(ctx, asset, {
       x: e.x,
