@@ -26,7 +26,8 @@ import {
   TowerEntity,
   TowerType,
 } from '../types';
-import { cellToWorld, createValleyMap, inBounds, WorldMap, worldToCell } from '../world/grid';
+import { MapId } from '../shared/mpRules';
+import { cellToWorld, createMapById, inBounds, WorldMap, worldToCell } from '../world/grid';
 import { cellKey, computeDistanceField, findPath, PlacementCheckResult, validateTowerPlacement } from '../world/pathfinding';
 import {
   buildSpawnSchedule,
@@ -50,6 +51,7 @@ export class GameEngine {
   private onHudUpdate: (snapshot: HudSnapshot) => void;
 
   private map: WorldMap;
+  private mapId: MapId = 'valley';
   private phase: GamePhase = GamePhase.Title;
   private time = 0;
   private elapsedTime = 0;
@@ -109,7 +111,7 @@ export class GameEngine {
     this.renderer = sharedRenderer ?? new GameRenderer();
     this.particles = new ParticleSystem();
     this.sound = new SoundEngine();
-    this.map = createValleyMap();
+    this.map = createMapById(this.mapId);
     this.bestWave = loadBestWave();
 
     this.input = new InputManager(
@@ -136,6 +138,16 @@ export class GameEngine {
 
   public getInitialSnapshot(): HudSnapshot {
     return createInitialHudSnapshot(WAVES.length, this.bestWave);
+  }
+
+  public setMap(mapId: MapId): void {
+    if (this.mapId === mapId) return;
+    this.mapId = mapId;
+    this.map = createMapById(mapId);
+    this.lastHoverKey = -1;
+    this.recomputeNavigation();
+    this.hudDirty = true;
+    this.pushHudSnapshot(true);
   }
 
   private handleWindowResize = () => this.updateCanvasSize();
@@ -1145,6 +1157,7 @@ export class GameEngine {
 
     this.onHudUpdate({
       phase: this.phase,
+      mapId: this.mapId,
       lives: this.lives,
       maxLives: this.maxLives,
       gold: Math.round(this.gold),

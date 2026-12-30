@@ -236,3 +236,58 @@ export function swapSeriesScores(
     : { defenderWins, attackerWins };
 }
 
+export type MapId = 'valley' | 'twin_pillars' | 'canyon';
+
+export interface ArenaMapDef {
+  id: MapId;
+  name: string;
+  shortName: string;
+  tagline: string;
+}
+
+export const ARENA_MAPS: Record<MapId, ArenaMapDef> = {
+  valley: {
+    id: 'valley',
+    name: 'Alpine Valley',
+    shortName: 'Valley',
+    tagline: 'Open meadow · 3 stone anchors',
+  },
+  twin_pillars: {
+    id: 'twin_pillars',
+    name: 'Twin Bastions',
+    shortName: 'Bastions',
+    tagline: 'Highland plateau · dual pillars',
+  },
+  canyon: {
+    id: 'canyon',
+    name: 'River Gorge',
+    shortName: 'Gorge',
+    tagline: 'Split island · twin choke lanes',
+  },
+};
+
+export const ARENA_MAP_ORDER: MapId[] = ['valley', 'twin_pillars', 'canyon'];
+
+export function isValidMapId(value: unknown): value is MapId {
+  return value === 'valley' || value === 'twin_pillars' || value === 'canyon';
+}
+
+export interface RematchVote {
+  swapSides: boolean;
+}
+
+export function shouldStartMutualRematch(
+  defenderVote: RematchVote | null,
+  attackerVote: RematchVote | null,
+): { start: boolean; swapSides: boolean } {
+  if (!defenderVote || !attackerVote) {
+    return { start: false, swapSides: false };
+  }
+  // Start immediately when both agreed; swap sides only when both request a swap.
+  return {
+    start: true,
+    swapSides: defenderVote.swapSides && attackerVote.swapSides,
+  };
+}
+
+

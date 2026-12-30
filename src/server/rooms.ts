@@ -42,11 +42,15 @@ import {
   MP_MAX_ACTIVE_ENEMIES,
   MP_SEND_QUEUE_MAX,
   MP_UNIT_CARDS,
+  MapId,
   PlayerRole,
+  RematchVote,
   RoomPhase,
   isValidEmoteId,
+  isValidMapId,
   sanitizePlayerName,
   sanitizeRoomCode,
+  shouldStartMutualRematch,
   swapSeriesScores,
 } from '../shared/mpRules';
 import {
@@ -68,7 +72,7 @@ import {
   TowerEntity,
   TowerType,
 } from '../types';
-import { cellToWorld, createValleyMap, inBounds, WorldMap, worldToCell } from '../world/grid';
+import { cellToWorld, createMapById, inBounds, WorldMap, worldToCell } from '../world/grid';
 import {
   cellKey,
   computeDistanceField,
@@ -104,20 +108,24 @@ const EMPTY_ROOM_TTL_MS = 120_000;
 
 export class RoomInstance {
   public readonly code: string;
+  public mapId: MapId = 'valley';
   public phase: RoomPhase = 'lobby';
   public countdown = 0;
   public defender: PlayerSeat | null = null;
   public attacker: PlayerSeat | null = null;
+  public spectators = new Set<WebSocket>();
   public winner: PlayerRole | null = null;
   public winReason: RoomSummary['winReason'] = null;
   public matchNumber = 1;
   public defenderWins = 0;
   public attackerWins = 0;
+  public defenderRematchVote: RematchVote | null = null;
+  public attackerRematchVote: RematchVote | null = null;
   public createdAt = Date.now();
   public lastActivityAt = Date.now();
 
   // Authoritative match state
-  private map: WorldMap = createValleyMap();
+  private map: WorldMap = createMapById('valley');
   private tick = 0;
   private elapsed = 0;
   private siegePhase = 1;
@@ -188,42 +196,92 @@ export class RoomInstance {
         : null;
     return {
       code: this.code,
+      mapId: this.mapId,
       phase: this.phase,
       countdown: Math.max(0, this.countdown),
       defender: mapSeat(this.defender),
       attacker: mapSeat(this.attacker),
+      spectatorCount: this.spectators.size,
       winner: this.winner,
       winReason: this.winReason,
       matchNumber: this.matchNumber,
       defenderWins: this.defenderWins,
       attackerWins: this.attackerWins,
+      defenderRematchVote: this.defenderRematchVote,
+      attackerRematchVote: this.attackerRematchVote,
     };
   }
 
   public toOpenListing(): OpenRoomListing | null {
-    if (!this.isOpenForQuickMatch()) return null;
     const host = this.defender ?? this.attacker;
     if (!host || !host.ws) return null;
+    const isJoinable = this.isOpenForQuickMatch();
+    const isWatchable = this.phase === 'playing' || this.phase === 'countdown';
+    if (!isJoinable && !isWatchable) return null;
+    const playerNames: string[] = [];
+    if (this.defender) playerNames.push(this.defender.name);
+    if (this.attacker) playerNames.push(this.attacker.name);
     return {
       code: this.code,
+      mapId: this.mapId,
+      phase: this.phase,
       hostName: host.name,
-      openRole: this.defender ? 'attacker' : 'defender',
+      playerNames,
+      openRole: isJoinable ? (this.defender ? 'attacker' : 'defender') : null,
+      spectatorCount: this.spectators.size,
       createdAt: this.createdAt,
     };
   }
 
-  public sendTo(seat: PlayerSeat | null, msg: ServerMessage): void {
-    if (!seat?.ws || seat.ws.readyState !== 1) return;
+  public setMap(mapId: MapId): void {
+    if (this.phase !== 'lobby') return;
+    if (this.mapId === mapId) return;
+    this.mapId = mapId;
+    this.resetMatchWorld();
+    this.lastActivityAt = Date.now();
+    this.broadcastRoom();
+  }
+
+  public addSpectator(ws: WebSocket): void {
+    this.spectators.add(ws);
+    this.lastActivityAt = Date.now();
+    this.broadcastRoom();
+  }
+
+  public removeSpectator(ws: WebSocket): boolean {
+    const removed = this.spectators.delete(ws);
+    if (removed) {
+      this.broadcastRoom();
+    }
+    return removed;
+  }
+
+  public sendToSocket(ws: WebSocket | null, msg: ServerMessage): void {
+    if (!ws || ws.readyState !== 1) return;
     try {
-      seat.ws.send(JSON.stringify(msg));
+      ws.send(JSON.stringify(msg));
     } catch {
       // ignore send errors on closing sockets
     }
   }
 
+  public sendTo(seat: PlayerSeat | null, msg: ServerMessage): void {
+    this.sendToSocket(seat?.ws ?? null, msg);
+  }
+
   public broadcast(msg: ServerMessage): void {
-    this.sendTo(this.defender, msg);
-    this.sendTo(this.attacker, msg);
+    const payload = JSON.stringify(msg);
+    if (this.defender?.ws && this.defender.ws.readyState === 1) {
+      try { this.defender.ws.send(payload); } catch { /* ignore */ }
+    }
+    if (this.attacker?.ws && this.attacker.ws.readyState === 1) {
+      try { this.attacker.ws.send(payload); } catch { /* ignore */ }
+    }
+    for (const spec of this.spectators) {
+      if (spec.readyState === 1) {
+        try { spec.send(payload); } catch { /* ignore */ }
+      }
+    }
   }
 
   public broadcastRoom(): void {
@@ -295,10 +353,33 @@ export class RoomInstance {
     this.broadcastRoom();
   }
 
+  public voteRematch(role: PlayerRole, swapSides: boolean): void {
+    if (this.phase !== 'ended') return;
+    if (!this.defender?.ws || !this.attacker?.ws) {
+      this.phase = 'lobby';
+      this.defenderRematchVote = null;
+      this.attackerRematchVote = null;
+      this.broadcastRoom();
+      return;
+    }
+    if (role === 'defender') this.defenderRematchVote = { swapSides };
+    else this.attackerRematchVote = { swapSides };
+    this.lastActivityAt = Date.now();
+
+    const check = shouldStartMutualRematch(this.defenderRematchVote, this.attackerRematchVote);
+    if (!check.start) {
+      this.broadcastRoom();
+      return;
+    }
+    this.startRematch(check.swapSides);
+  }
+
   public startRematch(swapSides: boolean): void {
     if (this.phase !== 'ended') return;
     if (!this.defender?.ws || !this.attacker?.ws) {
       this.phase = 'lobby';
+      this.defenderRematchVote = null;
+      this.attackerRematchVote = null;
       this.broadcastRoom();
       return;
     }
@@ -314,6 +395,8 @@ export class RoomInstance {
     this.defenderWins = swapped.defenderWins;
     this.attackerWins = swapped.attackerWins;
     this.matchNumber += 1;
+    this.defenderRematchVote = null;
+    this.attackerRematchVote = null;
     this.defender.ready = true;
     this.attacker.ready = true;
     this.winner = null;
@@ -390,7 +473,7 @@ export class RoomInstance {
   }
 
   private resetMatchWorld(): void {
-    this.map = createValleyMap();
+    this.map = createMapById(this.mapId);
     this.tick = 0;
     this.elapsed = 0;
     this.siegePhase = 1;
@@ -454,6 +537,8 @@ export class RoomInstance {
     this.phase = 'ended';
     this.winner = winner;
     this.winReason = reason;
+    this.defenderRematchVote = null;
+    this.attackerRematchVote = null;
     if (winner === 'defender') this.defenderWins += 1;
     else this.attackerWins += 1;
     if (this.defender) this.defender.ready = false;
@@ -1114,6 +1199,7 @@ export class RoomManager {
     this.bindings.delete(ws);
     const room = this.rooms.get(binding.roomCode);
     if (!room) return;
+    if (room.removeSpectator(ws)) return;
     const seat = room.findSeatByToken(binding.token);
     if (seat && seat.ws === ws) {
       room.handleDisconnect(seat);
@@ -1126,6 +1212,7 @@ export class RoomManager {
     this.bindings.delete(ws);
     const room = this.rooms.get(binding.roomCode);
     if (!room) return;
+    if (room.removeSpectator(ws)) return;
     const seat = room.findSeatByToken(binding.token);
     if (seat && seat.ws === ws) {
       if (explicitLeave) room.handleLeave(seat);
@@ -1170,6 +1257,9 @@ export class RoomManager {
       this.detachSocket(ws, true);
       const code = this.generateUniqueCode();
       const room = new RoomInstance(code);
+      if (isValidMapId(msg.mapId)) {
+        room.setMap(msg.mapId);
+      }
       this.rooms.set(code, room);
       const seat = room.assignSeat(ws, msg.name ?? '', msg.preferredRole ?? 'any');
       this.bindings.set(ws, { roomCode: code, role: seat.role, token: seat.token });
@@ -1196,6 +1286,9 @@ export class RoomManager {
       if (!target) {
         const code = this.generateUniqueCode();
         target = new RoomInstance(code);
+        if (isValidMapId(msg.mapId)) {
+          target.setMap(msg.mapId);
+        }
         this.rooms.set(code, target);
       }
       const seat = target.assignSeat(ws, msg.name ?? '', pref);
@@ -1255,18 +1348,46 @@ export class RoomManager {
       return;
     }
 
+    if (msg.type === 'spectate_room') {
+      const code = sanitizeRoomCode(msg.code ?? '');
+      const room = this.rooms.get(code);
+      if (!room) {
+        ws.send(JSON.stringify({ type: 'action_error', message: `Room ${code || '?'} not found` } satisfies ServerMessage));
+        return;
+      }
+      this.detachSocket(ws, true);
+      const specToken = `spec_${crypto.randomBytes(6).toString('hex')}`;
+      this.bindings.set(ws, { roomCode: code, role: 'defender', token: specToken });
+      room.addSpectator(ws);
+      room.sendToSocket(ws, {
+        type: 'joined',
+        room: room.toSummary(),
+        role: 'spectator',
+        token: specToken,
+        snapshot: room.phase === 'playing' || room.phase === 'ended' ? room.buildSnapshot() : undefined,
+      });
+      return;
+    }
+
     if (msg.type === 'leave_room') {
       this.detachSocket(ws, true);
       return;
     }
 
-    // All remaining actions require an active bound room seat
+    // All remaining actions require an active bound room seat (never spectators)
     const binding = this.bindings.get(ws);
     if (!binding) return;
     const room = this.rooms.get(binding.roomCode);
     if (!room) return;
     const seat = room.findSeatByToken(binding.token);
     if (!seat) return;
+
+    if (msg.type === 'set_map') {
+      if (isValidMapId(msg.mapId)) {
+        room.setMap(msg.mapId);
+      }
+      return;
+    }
 
     if (msg.type === 'swap_role') {
       room.swapRole(seat.role);
@@ -1295,7 +1416,7 @@ export class RoomManager {
     }
 
     if (msg.type === 'rematch') {
-      room.startRematch(Boolean(msg.swapSides));
+      room.voteRematch(seat.role, Boolean(msg.swapSides));
       return;
     }
 

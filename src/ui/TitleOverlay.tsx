@@ -1,12 +1,21 @@
+import { ARENA_MAP_ORDER, ARENA_MAPS, MapId } from '../shared/mpRules';
 import { CrownIcon, ShieldIcon, SwordFlameIcon, UsersIcon } from './Icons';
 
 interface TitleOverlayProps {
   onStartSolo: () => void;
   onOpenMultiplayer: () => void;
   bestWave: number;
+  mapId: MapId;
+  onSelectMap: (mapId: MapId) => void;
 }
 
-export function TitleOverlay({ onStartSolo, onOpenMultiplayer, bestWave }: TitleOverlayProps) {
+export function TitleOverlay({
+  onStartSolo,
+  onOpenMultiplayer,
+  bestWave,
+  mapId,
+  onSelectMap,
+}: TitleOverlayProps) {
   return (
     <div className="pointer-events-none safe-hud fixed inset-0 z-20 flex flex-col justify-between overflow-y-auto p-5 sm:p-8 md:p-10">
       {/* Subtle contrast scrim without backdrop-filter */}
@@ -102,11 +111,35 @@ export function TitleOverlay({ onStartSolo, onOpenMultiplayer, bestWave }: Title
           </button>
         </div>
 
-        {/* Unboxed mode overview strip */}
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs font-medium text-[#efe4cb]/90 hud-stroke">
-          <span>Live 1v1 duels · Open rooms &amp; rematches</span>
-          <span aria-hidden="true" className="opacity-50">·</span>
-          <span>10 escalating solo waves</span>
+        {/* Live 3-map arena selector (updates animated background immediately) */}
+        <div
+          className="mt-5 flex flex-wrap items-center justify-center gap-1.5"
+          role="group"
+          aria-label="Choose arena map"
+        >
+          {ARENA_MAP_ORDER.map((id) => {
+            const def = ARENA_MAPS[id];
+            const active = mapId === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                data-map-select={id}
+                aria-pressed={active}
+                onClick={() => onSelectMap(id)}
+                className={`cursor-pointer min-h-[36px] rounded-md px-3 py-1 font-display text-sm sm:text-base font-bold tracking-wide transition-colors whitespace-nowrap ${
+                  active
+                    ? 'border border-[#f2c155] bg-[#4a3714]/90 text-[#fff3c4]'
+                    : 'border border-transparent bg-[#1b1610]/65 text-[#e6d7b8]/85 hover:bg-[#2d251b]/85 hover:text-[#fde07a]'
+                }`}
+              >
+                {def.name}
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-1.5 text-[11px] font-medium text-[#efe4cb]/82 hud-stroke">
+          {ARENA_MAPS[mapId].tagline}
         </div>
 
         {bestWave > 0 && (

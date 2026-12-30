@@ -99,6 +99,8 @@ export default function App() {
           onStartSolo={() => soloEngineRef.current?.startGame()}
           onOpenMultiplayer={() => setMode('multiplayer')}
           bestWave={hud.bestWave}
+          mapId={hud.mapId}
+          onSelectMap={(mapId) => soloEngineRef.current?.setMap(mapId)}
         />
       )}
 
@@ -136,9 +138,11 @@ export default function App() {
         <MpLobbyOverlay
           mp={mp}
           initialRoomCode={initialRoom}
-          onQuickMatch={(name, role) => mpEngineRef.current?.quickMatch(name, role)}
-          onCreateRoom={(name, role) => mpEngineRef.current?.createRoom(name, role)}
+          onQuickMatch={(name, role, mapId) => mpEngineRef.current?.quickMatch(name, role, mapId)}
+          onCreateRoom={(name, role, mapId) => mpEngineRef.current?.createRoom(name, role, mapId)}
           onJoinRoom={(code, name) => mpEngineRef.current?.joinRoom(code, name)}
+          onSpectateRoom={(code, name) => mpEngineRef.current?.spectateRoom(code, name)}
+          onSetMap={(mapId) => mpEngineRef.current?.setMap(mapId)}
           onRefreshRooms={() => mpEngineRef.current?.requestRoomsList()}
           onSwapRole={() => mpEngineRef.current?.swapRole()}
           onSetReady={(ready) => mpEngineRef.current?.setReady(ready)}

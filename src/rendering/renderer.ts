@@ -106,6 +106,7 @@ export class GameRenderer {
   private vignetteCanvas: HTMLCanvasElement;
   private backdropCanvas: HTMLCanvasElement;
   private lastViewportKey = '';
+  private bakedMapId: string | null = null;
   private terrainReady = false;
   private drawQueue: DrawItem[] = [];
   private lilyPads: LilyPad[] = [];
@@ -252,10 +253,21 @@ export class GameRenderer {
         }
         const landAlpha = wf > 0.485 ? clamp((0.53 - wf) / 0.045, 0, 1) : 1;
 
-        // Determine rich multi-tone meadow turf color
+        // Distinct biome meadow palette per arena map
         let r = lerp(74, 108, macro);
         let g = lerp(124, 162, macro);
         let b = lerp(52, 74, macro);
+        if (map.id === 'twin_pillars') {
+          // Warm golden-ochre highland plateau
+          r = lerp(126, 164, macro);
+          g = lerp(128, 162, macro);
+          b = lerp(62, 82, macro);
+        } else if (map.id === 'canyon') {
+          // Cool mossy pine gorge
+          r = lerp(58, 86, macro);
+          g = lerp(112, 144, macro);
+          b = lerp(66, 92, macro);
+        }
 
         // Warm golden sunlit patches across center meadow
         const meadowCenter = Math.exp(
@@ -263,9 +275,9 @@ export class GameRenderer {
             Math.pow((y - WORLD_HEIGHT * 0.5) / (WORLD_HEIGHT * 0.38), 2),
         );
         const sunPatch = clamp((macro - 0.46) * 2.4, 0, 1) * meadowCenter;
-        r += sunPatch * 26;
-        g += sunPatch * 22;
-        b += sunPatch * 4;
+        r += sunPatch * (map.id === 'twin_pillars' ? 30 : 26);
+        g += sunPatch * (map.id === 'canyon' ? 18 : 22);
+        b += sunPatch * (map.id === 'canyon' ? 10 : 4);
 
         // Subtle cool moss/clover tint near shaded tree/river edges
         const dampRim = clamp((wf - 0.14) / 0.28, 0, 1);
@@ -562,18 +574,30 @@ export class GameRenderer {
       }
     }
 
-    // 7. Seed calm-cove lily pads once for animated water dressing
-    this.lilyPads = [
-      { x: 5.2 * TILE_SIZE, y: 1.05 * TILE_SIZE, r: 8.5, angle: 0.6, hasFlower: true, flowerColor: '#fbcfe8', phase: 0.3 },
-      { x: 6.1 * TILE_SIZE, y: 1.32 * TILE_SIZE, r: 6.5, angle: 2.1, hasFlower: false, flowerColor: '#fff', phase: 1.2 },
-      { x: 6.6 * TILE_SIZE, y: 0.9 * TILE_SIZE, r: 7.5, angle: 3.4, hasFlower: false, flowerColor: '#fff', phase: 2.4 },
-      { x: 14.3 * TILE_SIZE, y: 1.15 * TILE_SIZE, r: 8.2, angle: 1.3, hasFlower: true, flowerColor: '#fef08a', phase: 0.9 },
-      { x: 15.4 * TILE_SIZE, y: 1.38 * TILE_SIZE, r: 6.8, angle: 4.5, hasFlower: false, flowerColor: '#fff', phase: 3.1 },
-      { x: 9.4 * TILE_SIZE, y: 10.65 * TILE_SIZE, r: 8.0, angle: 2.7, hasFlower: true, flowerColor: '#fbcfe8', phase: 1.7 },
-      { x: 10.7 * TILE_SIZE, y: 10.9 * TILE_SIZE, r: 6.6, angle: 0.4, hasFlower: false, flowerColor: '#fff', phase: 2.8 },
-      { x: 11.5 * TILE_SIZE, y: 10.55 * TILE_SIZE, r: 7.4, angle: 5.1, hasFlower: false, flowerColor: '#fff', phase: 0.5 },
-    ];
+    // 7. Seed calm-cove lily pads dynamically on actual interior water tiles per map
+    const pads: LilyPad[] = [];
+    for (let r = 1; r < map.rows - 1; r++) {
+      for (let c = 1; c < map.cols - 1; c++) {
+        if (map.tiles[r][c] !== TileType.Water) continue;
+        const seed = hash2D(c * 19, r * 29);
+        if (seed < 0.48) continue;
+        const px = (c + 0.3 + hash2D(c + 3, r + 7) * 0.4) * TILE_SIZE;
+        const py = (r + 0.3 + hash2D(c + 11, r + 5) * 0.4) * TILE_SIZE;
+        if (this.sampleWaterField(map, px, py) < 0.62) continue;
+        pads.push({
+          x: px,
+          y: py,
+          r: 6.4 + hash2D(c * 7, r * 13) * 2.6,
+          angle: seed * Math.PI * 2,
+          hasFlower: seed > 0.78,
+          flowerColor: seed > 0.89 ? '#fef08a' : '#fbcfe8',
+          phase: seed * 6.28,
+        });
+      }
+    }
+    this.lilyPads = pads.slice(0, 12);
 
+    this.bakedMapId = map.id;
     this.terrainReady = true;
   }
 
@@ -616,7 +640,7 @@ export class GameRenderer {
     cam: CameraTransform,
     state: RenderState,
   ): void {
-    if (!this.terrainReady) {
+    if (!this.terrainReady || this.bakedMapId !== state.map.id) {
       this.bakeStaticTerrain(state.map);
     }
 
@@ -811,12 +835,34 @@ export class GameRenderer {
       },
     });
 
+    // Identify MVP tower (highest kills >= 3) for subtle golden champion halo
+    let mvpTowerId = -1;
+    let mvpKills = 2;
+    for (let i = 0; i < state.towers.length; i++) {
+      if (state.towers[i].kills > mvpKills) {
+        mvpKills = state.towers[i].kills;
+        mvpTowerId = state.towers[i].id;
+      }
+    }
+
     // Placed towers
     for (let i = 0; i < state.towers.length; i++) {
       const t = state.towers[i];
+      const isMvp = t.id === mvpTowerId;
       this.drawQueue.push({
         sortY: t.y + 4,
-        draw: () => this.renderTower(ctx, t, state.time, state.selectedTower?.id === t.id),
+        draw: () => {
+          if (isMvp) {
+            ctx.save();
+            ctx.strokeStyle = `rgba(250, 204, 21, ${0.55 + Math.sin(state.time * 3.8) * 0.22})`;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(t.x, t.y + 4, 26, 17, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+          this.renderTower(ctx, t, state.time, state.selectedTower?.id === t.id);
+        },
       });
     }
 
@@ -950,7 +996,12 @@ export class GameRenderer {
     ctx.fillRect(-wingW, botBankY - 7, wingW + 6, 8);
     ctx.fillRect(WORLD_WIDTH - 6, botBankY - 7, wingW + 6, 8);
 
-    ctx.fillStyle = '#568a46';
+    ctx.fillStyle =
+      map.id === 'twin_pillars'
+        ? '#8c904b'
+        : map.id === 'canyon'
+          ? '#467a52'
+          : '#568a46';
     ctx.fillRect(-wingW, topBankY, wingW + 4, midH - 6);
     ctx.fillRect(WORLD_WIDTH - 4, topBankY, wingW + 4, midH - 6);
 
@@ -1418,7 +1469,7 @@ export class GameRenderer {
     const sx = e.dead ? 1 + (1 - alpha) * 0.35 : 1 + e.squash * 0.22;
     const sy = e.dead ? Math.max(0.25, alpha) : 1 - e.squash * 0.16;
 
-    // Fiery golden Warhorn Haste aura beneath surged invaders
+    // Fiery golden Warhorn Haste aura + speed lines beneath surged invaders
     if (!e.dead && e.hasteTimer && e.hasteTimer > 0) {
       ctx.save();
       ctx.strokeStyle = 'rgba(251, 146, 60, 0.85)';
@@ -1428,6 +1479,23 @@ export class GameRenderer {
       ctx.ellipse(e.x, e.y + 2, e.type === EnemyType.Boss ? 24 : e.type === EnemyType.Tank ? 18 : 13, 8, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      // Trailing surge wind-streaks opposite movement direction
+      const bx = -Math.cos(e.angle);
+      const by = -Math.sin(e.angle);
+      const px = -by;
+      const py = bx;
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.78)';
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      for (const s of [-6, 0, 6]) {
+        const len = s === 0 ? 15 : 10;
+        const sx0 = e.x + px * s + bx * 6;
+        const sy0 = e.y + py * s + by * 6;
+        ctx.beginPath();
+        ctx.moveTo(sx0, sy0);
+        ctx.lineTo(sx0 + bx * len, sy0 + by * len);
+        ctx.stroke();
+      }
       ctx.restore();
     }
 

@@ -1,5 +1,5 @@
 import { EnemyType, GridCoord, TargetingMode, TowerType } from '../types';
-import { MpEmoteId, PlayerRole, RoomPhase } from './mpRules';
+import { MapId, MpEmoteId, PlayerRole, RematchVote, RoomPhase } from './mpRules';
 
 export interface LobbyPlayerInfo {
   role: PlayerRole;
@@ -10,21 +10,29 @@ export interface LobbyPlayerInfo {
 
 export interface RoomSummary {
   code: string;
+  mapId: MapId;
   phase: RoomPhase;
   countdown: number;
   defender: LobbyPlayerInfo | null;
   attacker: LobbyPlayerInfo | null;
+  spectatorCount: number;
   winner: PlayerRole | null;
   winReason: 'breach' | 'survived' | 'forfeit' | null;
   matchNumber: number;
   defenderWins: number;
   attackerWins: number;
+  defenderRematchVote: RematchVote | null;
+  attackerRematchVote: RematchVote | null;
 }
 
 export interface OpenRoomListing {
   code: string;
+  mapId: MapId;
+  phase: RoomPhase;
   hostName: string;
-  openRole: PlayerRole;
+  playerNames: string[];
+  openRole: PlayerRole | null;
+  spectatorCount: number;
   createdAt: number;
 }
 
@@ -119,9 +127,11 @@ export type NetEvent =
 // ── Client -> Server Messages ──
 export type ClientMessage =
   | { type: 'list_rooms' }
-  | { type: 'quick_match'; name: string; preferredRole?: PlayerRole | 'any' }
-  | { type: 'create_room'; name: string; preferredRole?: PlayerRole | 'any' }
+  | { type: 'quick_match'; name: string; preferredRole?: PlayerRole | 'any'; mapId?: MapId }
+  | { type: 'create_room'; name: string; preferredRole?: PlayerRole | 'any'; mapId?: MapId }
   | { type: 'join_room'; code: string; name: string; token?: string }
+  | { type: 'spectate_room'; code: string }
+  | { type: 'set_map'; mapId: MapId }
   | { type: 'swap_role' }
   | { type: 'set_ready'; ready: boolean }
   | { type: 'leave_room' }
@@ -140,7 +150,7 @@ export type ClientMessage =
 // ── Server -> Client Messages ──
 export type ServerMessage =
   | { type: 'rooms_list'; rooms: OpenRoomListing[] }
-  | { type: 'joined'; room: RoomSummary; role: PlayerRole; token: string; snapshot?: MatchSnapshot }
+  | { type: 'joined'; room: RoomSummary; role: PlayerRole | 'spectator'; token: string; snapshot?: MatchSnapshot }
   | { type: 'room_update'; room: RoomSummary }
   | { type: 'match_state'; snapshot: MatchSnapshot; events: NetEvent[] }
   | { type: 'match_ended'; room: RoomSummary; snapshot: MatchSnapshot }

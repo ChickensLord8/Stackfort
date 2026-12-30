@@ -2,6 +2,7 @@ import { getTowerStats, TOWER_DEFS } from '../entities/towers';
 import { ParticleSystem } from '../rendering/particles';
 import { GameRenderer } from '../rendering/renderer';
 import {
+  MapId,
   MP_BARRAGE_COST,
   MP_BARRAGE_RADIUS,
   MP_HASTE_COST,
@@ -30,7 +31,7 @@ import {
   TowerEntity,
   TowerType,
 } from '../types';
-import { cellToWorld, createValleyMap, inBounds, WorldMap, worldToCell } from '../world/grid';
+import { cellToWorld, createMapById, inBounds, WorldMap, worldToCell } from '../world/grid';
 import { cellKey, PlacementCheckResult, validateTowerPlacement } from '../world/pathfinding';
 import { SoundEngine } from './audio';
 import { CameraTransform, InputManager } from './input';
@@ -39,7 +40,7 @@ import { ConnectionState, NetClient } from './netClient';
 export interface MpHudState {
   connection: ConnectionState;
   room: RoomSummary | null;
-  role: PlayerRole | null;
+  role: PlayerRole | 'spectator' | null;
   playerName: string;
   errorMessage: string | null;
   match: {
@@ -94,10 +95,10 @@ export class MpGameEngine {
   private net: NetClient;
   private onStateUpdate: (state: MpHudState) => void;
 
-  private map: WorldMap = createValleyMap();
+  private map: WorldMap = createMapById('valley');
   private connection: ConnectionState = 'disconnected';
   private room: RoomSummary | null = null;
-  private role: PlayerRole | null = null;
+  private role: PlayerRole | 'spectator' | null = null;
   private playerName = 'Commander';
   private errorMessage: string | null = null;
   private latestSnapshot: MatchSnapshot | null = null;
@@ -216,20 +217,20 @@ export class MpGameEngine {
   }
 
   // ── Public Lobby Actions ──
-  public createRoom(name: string, preferredRole: PlayerRole | 'any'): void {
+  public createRoom(name: string, preferredRole: PlayerRole | 'any', mapId: MapId = 'valley'): void {
     this.sound.unlock();
     this.playerName = name.trim() || 'Commander';
     this.errorMessage = null;
-    this.net.send({ type: 'create_room', name: this.playerName, preferredRole });
+    this.net.send({ type: 'create_room', name: this.playerName, preferredRole, mapId });
     this.dirty = true;
     this.pushState(true);
   }
 
-  public quickMatch(name: string, preferredRole: PlayerRole | 'any'): void {
+  public quickMatch(name: string, preferredRole: PlayerRole | 'any', mapId: MapId = 'valley'): void {
     this.sound.unlock();
     this.playerName = name.trim() || 'Commander';
     this.errorMessage = null;
-    this.net.send({ type: 'quick_match', name: this.playerName, preferredRole });
+    this.net.send({ type: 'quick_match', name: this.playerName, preferredRole, mapId });
     this.dirty = true;
     this.pushState(true);
   }
@@ -243,6 +244,21 @@ export class MpGameEngine {
     this.net.send({ type: 'join_room', code: cleaned, name: this.playerName, token });
     this.dirty = true;
     this.pushState(true);
+  }
+
+  public spectateRoom(code: string, name: string): void {
+    this.sound.unlock();
+    this.playerName = name.trim() || 'Spectator';
+    this.errorMessage = null;
+    const cleaned = code.trim().toUpperCase();
+    this.net.send({ type: 'spectate_room', code: cleaned });
+    this.dirty = true;
+    this.pushState(true);
+  }
+
+  public setMap(mapId: MapId): void {
+    this.sound.unlock();
+    this.net.send({ type: 'set_map', mapId });
   }
 
   public swapRole(): void {
@@ -279,7 +295,7 @@ export class MpGameEngine {
 
   public sendEmote(emote: MpEmoteId): void {
     this.sound.unlock();
-    if (!this.room || this.room.phase !== 'playing') return;
+    if (!this.room || this.room.phase !== 'playing' || this.role === 'spectator') return;
     this.net.send({ type: 'send_emote', emote });
   }
 
@@ -400,6 +416,15 @@ export class MpGameEngine {
     this.particles.clear();
   }
 
+  private syncMapFromRoom(room: RoomSummary): void {
+    if (this.map.id !== room.mapId) {
+      this.map = createMapById(room.mapId);
+      this.lastHoverKey = -1;
+      this.hoverValidation = null;
+      this.dirty = true;
+    }
+  }
+
   private handleServerMessage(msg: ServerMessage): void {
     if (msg.type === 'rooms_list') {
       this.openRooms = msg.rooms;
@@ -422,7 +447,10 @@ export class MpGameEngine {
       this.room = msg.room;
       this.role = msg.role;
       this.errorMessage = null;
-      this.net.saveSession(msg.room.code, msg.token, this.playerName);
+      this.syncMapFromRoom(msg.room);
+      if (msg.role !== 'spectator') {
+        this.net.saveSession(msg.room.code, msg.token, this.playerName);
+      }
       if (msg.snapshot) {
         this.applySnapshot(msg.snapshot);
       } else if (msg.room.phase === 'lobby' || msg.room.phase === 'countdown') {
@@ -434,6 +462,9 @@ export class MpGameEngine {
       }
       if (msg.role === 'defender' && msg.room.phase === 'playing' && !this.selectedBuildTower) {
         this.selectedBuildTower = TowerType.Archer;
+      } else if (msg.role === 'spectator') {
+        this.selectedBuildTower = null;
+        this.barrageAiming = false;
       }
       document.body.dataset.state =
         msg.room.phase === 'playing' ? 'playing' : msg.room.phase === 'ended' ? 'gameover' : 'title';
@@ -445,6 +476,7 @@ export class MpGameEngine {
     if (msg.type === 'room_update') {
       const prevPhase = this.room?.phase;
       this.room = msg.room;
+      this.syncMapFromRoom(msg.room);
       if (prevPhase !== 'playing' && msg.room.phase === 'playing') {
         this.clearWorldEntities();
         this.sound.playWaveHorn();
@@ -470,10 +502,15 @@ export class MpGameEngine {
 
     if (msg.type === 'match_ended') {
       this.room = msg.room;
+      this.syncMapFromRoom(msg.room);
       this.applySnapshot(msg.snapshot);
-      const won = msg.room.winner === this.role;
-      if (won) this.sound.playVictory();
-      else this.sound.playDefeat();
+      if (this.role === 'spectator') {
+        this.sound.playVictory();
+      } else {
+        const won = msg.room.winner === this.role;
+        if (won) this.sound.playVictory();
+        else this.sound.playDefeat();
+      }
       document.body.dataset.state = 'gameover';
       this.dirty = true;
       this.pushState(true);
@@ -813,8 +850,9 @@ export class MpGameEngine {
       return;
     }
 
-    // Shift+Click or Middle-Click sends a tactical map ping to both players
+    // Shift+Click or Middle-Click sends a tactical map ping to both players (disabled for spectators)
     if (shiftKey || button === 1) {
+      if (this.role === 'spectator') return;
       const now = performance.now();
       if (now - this.lastPingSentAt >= 650) {
         this.lastPingSentAt = now;

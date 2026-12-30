@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { TOWER_DEFS, TOWER_ORDER } from '../entities/towers';
 import { MpHudState } from '../core/mpEngine';
 import {
+  ARENA_MAPS,
   getSiegePhaseSegments,
   MP_BARRAGE_COOLDOWN,
   MP_BARRAGE_COST,
@@ -22,6 +23,7 @@ import {
   EmoteIcon,
   EnemyUnitIcon,
   EssenceIcon,
+  EyeIcon,
   HeartIcon,
   LeaveDoorIcon,
   RouteIcon,
@@ -82,8 +84,10 @@ export function MpHudOverlay({
   const m = mp.match;
   if (!m || !mp.role || !mp.room) return null;
 
+  const isSpectator = mp.role === 'spectator';
   const isDefender = mp.role === 'defender';
   const oppSeat = isDefender ? mp.room.attacker : mp.room.defender;
+  const mapShort = ARENA_MAPS[mp.room.mapId]?.shortName ?? mp.room.mapId;
   const st = mp.selectedTower;
   const livesLow = m.lives <= 5;
   const timeLow = m.timeRemaining <= 30;
@@ -107,15 +111,23 @@ export function MpHudOverlay({
           {/* Player Role Indicator */}
           <div
             className={`flex items-center gap-1 text-xs font-extrabold tracking-wide whitespace-nowrap ${
-              isDefender ? 'text-[#93c5fd]' : 'text-[#fdba74]'
+              isSpectator
+                ? 'text-[#7dd3fc]'
+                : isDefender
+                  ? 'text-[#93c5fd]'
+                  : 'text-[#fdba74]'
             }`}
           >
-            {isDefender ? (
+            {isSpectator ? (
+              <EyeIcon className="w-[18px] h-[18px] shrink-0" />
+            ) : isDefender ? (
               <ShieldIcon className="w-[18px] h-[18px] shrink-0" />
             ) : (
               <SwordFlameIcon className="w-[18px] h-[18px] shrink-0" />
             )}
-            <span className="hidden sm:inline">{isDefender ? 'Defender' : 'Attacker'}</span>
+            <span className="hidden sm:inline">
+              {isSpectator ? 'Live' : isDefender ? 'Defender' : 'Attacker'}
+            </span>
           </div>
 
           <div className="h-5 w-px bg-[#a68656]/30" aria-hidden="true" />
@@ -165,6 +177,9 @@ export function MpHudOverlay({
               {m.pathLength}
             </span>
           </div>
+          <span className="hidden lg:inline text-[11px] font-semibold text-[#cbbfa6] whitespace-nowrap">
+            · {mapShort}
+          </span>
         </div>
 
         {/* Right: Active Units, Opponent Connection & Controls */}
@@ -176,22 +191,40 @@ export function MpHudOverlay({
             </span>
           </div>
 
+          {mp.room.spectatorCount > 0 && (
+            <div
+              className="panel-wood flex min-h-[36px] items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-[#7dd3fc] tabular-nums"
+              title={`${mp.room.spectatorCount} watching live`}
+            >
+              <EyeIcon className="w-4 h-4 shrink-0" />
+              <span className="font-display text-base font-bold leading-none">
+                {mp.room.spectatorCount}
+              </span>
+            </div>
+          )}
+
           {/* Live WebSocket connection indicator & RTT latency */}
           <div
             className="panel-wood flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold tabular-nums"
             title={
-              oppSeat?.connected
-                ? `${oppSeat.name} connected${mp.rttMs !== null ? ` (${mp.rttMs}ms ping)` : ''}`
-                : 'Reconnecting'
+              isSpectator
+                ? `Watching ${mp.room.code}${mp.rttMs !== null ? ` (${mp.rttMs}ms)` : ''}`
+                : oppSeat?.connected
+                  ? `${oppSeat.name} connected${mp.rttMs !== null ? ` (${mp.rttMs}ms ping)` : ''}`
+                  : 'Reconnecting'
             }
           >
             <span
               className={`h-2 w-2 rounded-full shrink-0 ${
-                oppSeat?.connected ? 'bg-[#4ade80]' : 'bg-[#facc15]'
+                isSpectator
+                  ? 'bg-[#38bdf8]'
+                  : oppSeat?.connected
+                    ? 'bg-[#4ade80]'
+                    : 'bg-[#facc15]'
               }`}
             />
             <span className="hidden sm:inline max-w-[88px] truncate text-[#f8f0dc]">
-              {oppSeat?.connected ? oppSeat.name : 'Reconnecting'}
+              {isSpectator ? mp.room.code : oppSeat?.connected ? oppSeat.name : 'Reconnecting'}
             </span>
             {mp.rttMs !== null && (
               <span className={`hidden md:inline text-[10px] font-bold ${rttColor}`}>
@@ -200,43 +233,45 @@ export function MpHudOverlay({
             )}
           </div>
 
-          {/* Quick Emote Picker Toggle */}
-          <div className="relative">
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-label="Send quick emote"
-              aria-expanded={emoteOpen}
-              onClick={(e) => {
-                e.currentTarget.blur();
-                setEmoteOpen((prev) => !prev);
-              }}
-              className={`cursor-pointer flex h-[36px] w-[36px] items-center justify-center rounded-lg shrink-0 ${
-                emoteOpen ? 'bg-[#5c4827] border-[1.5px] border-[#f2c155]' : 'btn-slate'
-              }`}
-              title="Quick Emotes"
-            >
-              <EmoteIcon className="w-[18px] h-[18px]" />
-            </button>
-            {emoteOpen && (
-              <div className="panel-wood absolute right-0 top-[42px] z-30 flex flex-col gap-1 rounded-xl p-1.5 min-w-[132px] animate-toast-in">
-                {MP_EMOTE_ORDER.map((id) => (
-                  <button
-                    key={id}
-                    type="button"
-                    data-emote={id}
-                    onClick={() => {
-                      onSendEmote(id);
-                      setEmoteOpen(false);
-                    }}
-                    className="cursor-pointer flex min-h-[34px] items-center justify-start rounded-md px-2.5 py-1 text-xs font-bold text-[#f8f0dc] hover:bg-[#4a3c2a] hover:text-[#fde07a] transition-colors whitespace-nowrap"
-                  >
-                    {MP_EMOTES[id].label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          {/* Quick Emote Picker Toggle (players only) */}
+          {!isSpectator && (
+            <div className="relative">
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-label="Send quick emote"
+                aria-expanded={emoteOpen}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  setEmoteOpen((prev) => !prev);
+                }}
+                className={`cursor-pointer flex h-[36px] w-[36px] items-center justify-center rounded-lg shrink-0 ${
+                  emoteOpen ? 'bg-[#5c4827] border-[1.5px] border-[#f2c155]' : 'btn-slate'
+                }`}
+                title="Quick Emotes"
+              >
+                <EmoteIcon className="w-[18px] h-[18px]" />
+              </button>
+              {emoteOpen && (
+                <div className="panel-wood absolute right-0 top-[42px] z-30 flex flex-col gap-1 rounded-xl p-1.5 min-w-[132px] animate-toast-in">
+                  {MP_EMOTE_ORDER.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      data-emote={id}
+                      onClick={() => {
+                        onSendEmote(id);
+                        setEmoteOpen(false);
+                      }}
+                      className="cursor-pointer flex min-h-[34px] items-center justify-start rounded-md px-2.5 py-1 text-xs font-bold text-[#f8f0dc] hover:bg-[#4a3c2a] hover:text-[#fde07a] transition-colors whitespace-nowrap"
+                    >
+                      {MP_EMOTES[id].label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           <button
             type="button"
@@ -294,6 +329,20 @@ export function MpHudOverlay({
         ))}
       </div>
 
+      {/* Active Warhorn Haste Surge Banner */}
+      {m.hasteActiveTimer > 0 && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none mx-auto mt-1.5 animate-toast-in"
+        >
+          <div className="inline-flex items-center gap-1.5 rounded-md border border-[#fde047] bg-[#7c2d12]/92 px-3 py-1 text-xs font-extrabold tracking-wide text-[#fef08a] shadow-md tabular-nums">
+            <WaveHornIcon className="w-4 h-4 shrink-0" />
+            <span>Warhorn Haste Active · {Math.ceil(m.hasteActiveTimer)}s</span>
+          </div>
+        </div>
+      )}
+
       {/* Live Battle Emote Banner */}
       {mp.activeEmote && (
         <div
@@ -343,7 +392,50 @@ export function MpHudOverlay({
       <div className="flex flex-col-reverse sm:flex-row items-center sm:items-end justify-between gap-2">
         <div className="hidden lg:block w-[256px]" />
 
-        {isDefender ? (
+        {isSpectator ? (
+          /* ── SPECTATOR BROADCAST BAR (Read-only) ── */
+          <div
+            data-spectator-bar="true"
+            className="pointer-events-auto panel-wood flex w-full max-w-[560px] flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4 rounded-xl px-4 py-2.5"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <ShieldIcon className="w-5 h-5 shrink-0" />
+              <div className="min-w-0 leading-tight">
+                <div className="truncate text-xs font-bold text-[#dbeafe]">
+                  {mp.room.defender?.name ?? 'Defender'}
+                </div>
+                <div className="flex items-center gap-1 text-[11px] font-bold text-[#fde07a] tabular-nums">
+                  <CoinIcon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{m.defenderGold}g</span>
+                  <span className="text-[#86efac] font-normal">+{m.defenderIncome.toFixed(1)}/s</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col items-center leading-tight shrink-0">
+              <span className="text-[10px] font-extrabold tracking-widest uppercase text-[#7dd3fc]">
+                Spectating · {mapShort}
+              </span>
+              <span className="text-[10px] text-[#cbbfa6] tabular-nums">
+                Series {mp.room.defenderWins}–{mp.room.attackerWins}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 min-w-0 text-right">
+              <div className="min-w-0 leading-tight">
+                <div className="truncate text-xs font-bold text-[#ffedd5]">
+                  {mp.room.attacker?.name ?? 'Attacker'}
+                </div>
+                <div className="flex items-center justify-end gap-1 text-[11px] font-bold text-[#fdba74] tabular-nums">
+                  <span className="text-[#86efac] font-normal">+{m.attackerIncome.toFixed(1)}/s</span>
+                  <span>{m.attackerEssence}</span>
+                  <EssenceIcon className="w-3.5 h-3.5 shrink-0" />
+                </div>
+              </div>
+              <SwordFlameIcon className="w-5 h-5 shrink-0" />
+            </div>
+          </div>
+        ) : isDefender ? (
           /* ── DEFENDER DOCK ── */
           <div className="pointer-events-auto panel-wood flex w-full max-w-[520px] flex-col sm:w-auto sm:max-w-none sm:flex-row items-stretch sm:items-center gap-1.5 rounded-xl p-1.5">
             {/* Compact Resource Header */}
@@ -771,9 +863,11 @@ export function MpHudOverlay({
       </div>
 
       <div className="pointer-events-none hidden md:block text-center text-[10px] font-medium tracking-wide text-[#efe4cb]/70 hud-stroke mt-1">
-        {isDefender
-          ? '1–3 Towers · Q Arrow Rain · U/X Upgrade/Sell · Shift+Click Ping'
-          : '1–4 Send Units · Q Warhorn Haste · Click Tower to Scout · Shift+Click Ping'}
+        {isSpectator
+          ? 'Spectating Live · Click any tower to inspect its stats & range'
+          : isDefender
+            ? '1–3 Towers · Q Arrow Rain · U/X Upgrade/Sell · Shift+Click Ping'
+            : '1–4 Send Units · Q Warhorn Haste · Click Tower to Scout · Shift+Click Ping'}
       </div>
     </div>
   );

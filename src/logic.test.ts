@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createValleyMap } from './world/grid';
+import { createMapById, createValleyMap } from './world/grid';
 import { cellKey, computeDistanceField, findPath, validateTowerPlacement } from './world/pathfinding';
 import {
   buildSpawnSchedule,
@@ -24,11 +24,14 @@ import {
   getEffectiveEnemySpeed,
 } from './entities/enemies';
 import {
+  ARENA_MAP_ORDER,
+  ARENA_MAPS,
   computeRoomCode,
   getBreachEssenceReward,
   getSiegePhase,
   getSiegePhaseSegments,
   isValidEmoteId,
+  isValidMapId,
   MP_BREACH_ESSENCE_PER_LIFE,
   MP_EMOTE_ORDER,
   MP_EMOTES,
@@ -37,6 +40,7 @@ import {
   MP_UNIT_ORDER,
   sanitizePlayerName,
   sanitizeRoomCode,
+  shouldStartMutualRematch,
   swapSeriesScores,
 } from './shared/mpRules';
 import { EnemyEntity, EnemyType, TargetingMode, TILE_SIZE, TowerEntity, TowerType } from './types';
@@ -272,3 +276,56 @@ test('multiplayer emotes, siege phase timeline, and series score swap work clean
   assert.deepEqual(swapSeriesScores(2, 1, false), { defenderWins: 2, attackerWins: 1 });
   assert.deepEqual(swapSeriesScores(2, 1, true), { defenderWins: 1, attackerWins: 2 });
 });
+
+test('all 3 arena maps have unique ids, valid baseline paths, and anti-block safety', () => {
+  assert.deepEqual(ARENA_MAP_ORDER, ['valley', 'twin_pillars', 'canyon']);
+  assert.equal(isValidMapId('valley'), true);
+  assert.equal(isValidMapId('twin_pillars'), true);
+  assert.equal(isValidMapId('canyon'), true);
+  assert.equal(isValidMapId('volcano'), false);
+
+  const signatures = new Set<string>();
+  for (const id of ARENA_MAP_ORDER) {
+    assert.ok(ARENA_MAPS[id].name.length > 0);
+    assert.ok(ARENA_MAPS[id].shortName.length > 0);
+    const map = createMapById(id);
+    assert.equal(map.id, id);
+
+    const path = findPath(map, map.spawn, map.base, new Set());
+    assert.ok(path && path.length >= 18, `Expected valid long path on ${id}`);
+
+    const dist = computeDistanceField(map, new Set());
+    assert.equal(dist[map.base.row][map.base.col], 0);
+    assert.ok(dist[map.spawn.row][map.spawn.col] >= 18);
+
+    // Ensure spawn & base tiles reject tower placement
+    const onSpawn = validateTowerPlacement(map, map.spawn, new Set(), []);
+    assert.equal(onSpawn.valid, false);
+    const onBase = validateTowerPlacement(map, map.base, new Set(), []);
+    assert.equal(onBase.valid, false);
+
+    // Verify maps have distinct terrain layouts
+    const sig = map.tiles.map((row) => row.join('')).join('|');
+    signatures.add(sig);
+  }
+  assert.equal(signatures.size, 3, 'All 3 maps should have distinct tile layouts');
+});
+
+test('mutual rematch voting waits for both seats and swaps only when both agree', () => {
+  assert.deepEqual(shouldStartMutualRematch(null, null), { start: false, swapSides: false });
+  assert.deepEqual(shouldStartMutualRematch({ swapSides: true }, null), { start: false, swapSides: false });
+  assert.deepEqual(shouldStartMutualRematch(null, { swapSides: false }), { start: false, swapSides: false });
+  assert.deepEqual(shouldStartMutualRematch({ swapSides: true }, { swapSides: true }), {
+    start: true,
+    swapSides: true,
+  });
+  assert.deepEqual(shouldStartMutualRematch({ swapSides: true }, { swapSides: false }), {
+    start: true,
+    swapSides: false,
+  });
+  assert.deepEqual(shouldStartMutualRematch({ swapSides: false }, { swapSides: false }), {
+    start: true,
+    swapSides: false,
+  });
+});
+

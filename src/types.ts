@@ -1,3 +1,5 @@
+import type { MapId } from './shared/mpRules';
+
 export enum GamePhase {
   Title = 'title',
   Playing = 'playing',
@@ -196,6 +198,7 @@ export interface SelectedTowerSnapshot {
 
 export interface HudSnapshot {
   phase: GamePhase;
+  mapId: MapId;
   lives: number;
   maxLives: number;
   gold: number;

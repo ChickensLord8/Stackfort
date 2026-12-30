@@ -17,6 +17,7 @@ export function mapPhaseToBodyState(phase: GamePhase): 'title' | 'playing' | 'pa
 export function createInitialHudSnapshot(totalWaves: number, bestWave: number): HudSnapshot {
   return {
     phase: GamePhase.Title,
+    mapId: 'valley',
     lives: INITIAL_LIVES,
     maxLives: INITIAL_LIVES,
     gold: INITIAL_GOLD,

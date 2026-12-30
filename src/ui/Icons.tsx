@@ -669,3 +669,21 @@ export function RefreshIcon({ className = 'w-4 h-4' }: { className?: string }) {
     </svg>
   );
 }
+
+export function EyeIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden="true">
+      <path
+        d="M2.2 12C4.4 7.7 7.9 5.5 12 5.5S19.6 7.7 21.8 12c-2.2 4.3-5.7 6.5-9.8 6.5S4.4 16.3 2.2 12z"
+        fill="#1e293b"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="12" r="3.4" fill="#38bdf8" stroke="#0f172a" strokeWidth="1.2" />
+      <circle cx="12" cy="12" r="1.4" fill="#0f172a" />
+      <circle cx="13.2" cy="10.8" r="0.8" fill="#e0f2fe" />
+    </svg>
+  );
+}
+
