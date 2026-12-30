@@ -294,8 +294,13 @@ export class GameEngine {
     this.waveElapsed = 0;
     this.spawnQueue = buildSpawnSchedule(def);
     this.waveTotalEnemies = this.spawnQueue.length;
+    const hasBoss = def.groups.some((g) => g.type === EnemyType.Boss);
     this.sound.playWaveHorn();
-    this.showToast(`Wave ${def.waveNumber}: ${def.title}`, 'info', 2.6);
+    this.showToast(
+      hasBoss ? `BOSS Wave ${def.waveNumber}: ${def.title}!` : `Wave ${def.waveNumber}: ${def.title}`,
+      hasBoss ? 'warn' : 'info',
+      hasBoss ? 3.2 : 2.6,
+    );
     this.hudDirty = true;
     this.pushHudSnapshot(true);
   }
@@ -1114,6 +1119,30 @@ export class GameEngine {
         ? calculateEarlySendBonus(this.betweenWaveTimer, BETWEEN_WAVE_DURATION, this.wave + 1)
         : 0;
 
+    const nextDef = !this.waveActive && this.wave < WAVES.length ? getWaveDefinition(this.wave + 1) : null;
+    let nextWaveTitle = '';
+    let nextWaveSummary = '';
+    let nextWaveIsBoss = false;
+    if (nextDef) {
+      nextWaveTitle = nextDef.title;
+      const counts: Record<EnemyType, number> = {
+        [EnemyType.Swarmer]: 0,
+        [EnemyType.Raider]: 0,
+        [EnemyType.Tank]: 0,
+        [EnemyType.Boss]: 0,
+      };
+      for (const g of nextDef.groups) {
+        counts[g.type] += g.count;
+      }
+      nextWaveIsBoss = counts[EnemyType.Boss] > 0;
+      const parts: string[] = [];
+      if (counts[EnemyType.Boss] > 0) parts.push(`${counts[EnemyType.Boss]}× Boss`);
+      if (counts[EnemyType.Tank] > 0) parts.push(`${counts[EnemyType.Tank]}× Tank`);
+      if (counts[EnemyType.Raider] > 0) parts.push(`${counts[EnemyType.Raider]}× Raider`);
+      if (counts[EnemyType.Swarmer] > 0) parts.push(`${counts[EnemyType.Swarmer]}× Swarm`);
+      nextWaveSummary = parts.join(' · ');
+    }
+
     this.onHudUpdate({
       phase: this.phase,
       lives: this.lives,
@@ -1139,6 +1168,9 @@ export class GameEngine {
       isVictory: this.isVictory,
       toast: this.toast,
       toastTone: this.toastTone,
+      nextWaveTitle,
+      nextWaveSummary,
+      nextWaveIsBoss,
     });
   }
 }

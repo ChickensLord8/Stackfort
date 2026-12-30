@@ -5,6 +5,7 @@ export type ConnectionState = 'disconnected' | 'connecting' | 'connected' | 'rec
 export interface NetClientCallbacks {
   onMessage: (msg: ServerMessage) => void;
   onStatusChange: (status: ConnectionState) => void;
+  onRttChange?: (rttMs: number | null) => void;
 }
 
 const TOKEN_STORAGE_PREFIX = 'stackfort_mp_token_';
@@ -21,6 +22,7 @@ export class NetClient {
   private activeName = 'Player';
   private pendingQueue: ClientMessage[] = [];
   private disposed = false;
+  private rttMs: number | null = null;
 
   constructor(callbacks: NetClientCallbacks) {
     this.callbacks = callbacks;
@@ -28,6 +30,10 @@ export class NetClient {
 
   public getStatus(): ConnectionState {
     return this.status;
+  }
+
+  public getRttMs(): number | null {
+    return this.rttMs;
   }
 
   public saveSession(roomCode: string, token: string, name: string): void {
@@ -104,6 +110,12 @@ export class NetClient {
       if (this.ws !== ws || this.disposed) return;
       try {
         const msg = JSON.parse(String(ev.data)) as ServerMessage;
+        if (msg.type === 'pong' && typeof msg.ts === 'number') {
+          const measured = Math.max(1, Math.min(999, Math.round(Date.now() - msg.ts)));
+          this.rttMs = measured;
+          this.callbacks.onRttChange?.(measured);
+          return;
+        }
         this.callbacks.onMessage(msg);
       } catch {
         // ignore malformed packets
@@ -114,6 +126,8 @@ export class NetClient {
       if (this.ws !== ws) return;
       this.ws = null;
       this.stopPingLoop();
+      this.rttMs = null;
+      this.callbacks.onRttChange?.(null);
       if (this.disposed) return;
       if (this.shouldReconnect && this.activeRoomCode) {
         this.setStatus('reconnecting');
@@ -140,11 +154,14 @@ export class NetClient {
 
   private startPingLoop(): void {
     this.stopPingLoop();
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.sendImmediate({ type: 'ping', ts: Date.now() });
+    }
     this.pingTimer = setInterval(() => {
       if (this.ws && this.ws.readyState === WebSocket.OPEN) {
         this.sendImmediate({ type: 'ping', ts: Date.now() });
       }
-    }, 10_000);
+    }, 8_000);
   }
 
   private stopPingLoop(): void {

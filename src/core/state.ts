@@ -40,6 +40,9 @@ export function createInitialHudSnapshot(totalWaves: number, bestWave: number): 
     isVictory: false,
     toast: null,
     toastTone: 'info',
+    nextWaveTitle: '',
+    nextWaveSummary: '',
+    nextWaveIsBoss: false,
   };
 }
 

@@ -6,6 +6,7 @@ import {
   MP_BARRAGE_RADIUS,
   MP_HASTE_COST,
   MP_UNIT_CARDS,
+  MpEmoteId,
   PlayerRole,
 } from '../shared/mpRules';
 import {
@@ -13,6 +14,7 @@ import {
   NetEnemy,
   NetEvent,
   NetProjectile,
+  OpenRoomListing,
   RoomSummary,
   ServerMessage,
 } from '../shared/protocol';
@@ -66,6 +68,9 @@ export interface MpHudState {
   muted: boolean;
   toast: string | null;
   toastTone: 'info' | 'warn' | 'good';
+  rttMs: number | null;
+  openRooms: OpenRoomListing[];
+  activeEmote: { id: number; role: PlayerRole; label: string; name: string } | null;
 }
 
 interface InterpEnemy extends EnemyEntity {
@@ -117,6 +122,12 @@ export class MpGameEngine {
   private toast: string | null = null;
   private toastTone: 'info' | 'warn' | 'good' = 'info';
   private toastTimer = 0;
+  private rttMs: number | null = null;
+  private openRooms: OpenRoomListing[] = [];
+  private activeEmote: { id: number; role: PlayerRole; label: string; name: string } | null = null;
+  private emoteTimer = 0;
+  private emoteSeq = 0;
+  private lastPingSentAt = 0;
   private lastPathMilestone = 0;
   private barrageWaves: Array<{ x: number; y: number; radiusPx: number; timer: number; count: number }> = [];
   private projTrailAccum = 0;
@@ -142,12 +153,17 @@ export class MpGameEngine {
         this.dirty = true;
         this.pushState(true);
       },
+      onRttChange: (rttMs) => {
+        this.rttMs = rttMs;
+        this.dirty = true;
+        this.pushState(false);
+      },
     });
 
     this.input = new InputManager(
       canvas,
       () => this.camera,
-      (wx, wy, btn) => this.handleCanvasClick(wx, wy, btn),
+      (wx, wy, btn, shiftKey) => this.handleCanvasClick(wx, wy, btn, shiftKey),
       () => this.cancelSelection(),
     );
 
@@ -255,6 +271,16 @@ export class MpGameEngine {
   public requestRematch(swapSides: boolean): void {
     this.sound.unlock();
     this.net.send({ type: 'rematch', swapSides });
+  }
+
+  public requestRoomsList(): void {
+    this.net.send({ type: 'list_rooms' });
+  }
+
+  public sendEmote(emote: MpEmoteId): void {
+    this.sound.unlock();
+    if (!this.room || this.room.phase !== 'playing') return;
+    this.net.send({ type: 'send_emote', emote });
   }
 
   public toggleMute(): void {
@@ -375,6 +401,13 @@ export class MpGameEngine {
   }
 
   private handleServerMessage(msg: ServerMessage): void {
+    if (msg.type === 'rooms_list') {
+      this.openRooms = msg.rooms;
+      this.dirty = true;
+      this.pushState(true);
+      return;
+    }
+
     if (msg.type === 'action_error') {
       this.errorMessage = msg.message;
       this.sound.playInvalid();
@@ -724,6 +757,9 @@ export class MpGameEngine {
         this.trauma = Math.min(1, this.trauma + 0.28);
         this.particles.spawnShockwave(ev.x, ev.y, 92, '#e879f9', 0.65);
         this.particles.burst(ev.x, ev.y, 12, 22, ['#e879f9', '#fb923c', '#fde047'], 135, 160, 4.2);
+        if (this.role === 'defender') {
+          this.showToast('Dreadnought Boss incoming!', 'warn', 3.0);
+        }
       } else {
         this.particles.burst(ev.x, ev.y, 8, 6, ['#fb923c', '#f59e0b'], 55, 120, 2.8);
       }
@@ -755,15 +791,35 @@ export class MpGameEngine {
       return;
     }
     if (ev.kind === 'ping') {
-      this.particles.spawnShockwave(ev.x, ev.y, 34, ev.role === 'defender' ? '#60a5fa' : '#fb923c', 0.5);
+      this.sound.playPing();
+      this.particles.spawnShockwave(ev.x, ev.y, 44, ev.role === 'defender' ? '#60a5fa' : '#fb923c', 0.65);
+      this.particles.spawnPopup(ev.x, ev.y - 14, ev.role === 'defender' ? 'DEF PING' : 'ATK PING', ev.role === 'defender' ? '#93c5fd' : '#fdba74', 0.9);
+      return;
+    }
+    if (ev.kind === 'emote') {
+      this.sound.playEmote();
+      this.emoteSeq += 1;
+      this.activeEmote = { id: this.emoteSeq, role: ev.role, label: ev.label, name: ev.name };
+      this.emoteTimer = 2.8;
+      this.dirty = true;
     }
   }
 
-  private handleCanvasClick(worldX: number, worldY: number, button: number): void {
+  private handleCanvasClick(worldX: number, worldY: number, button: number, shiftKey = false): void {
     this.sound.unlock();
     if (this.room?.phase !== 'playing') return;
     if (button === 2) {
       this.cancelSelection();
+      return;
+    }
+
+    // Shift+Click or Middle-Click sends a tactical map ping to both players
+    if (shiftKey || button === 1) {
+      const now = performance.now();
+      if (now - this.lastPingSentAt >= 650) {
+        this.lastPingSentAt = now;
+        this.net.send({ type: 'cursor_ping', x: worldX, y: worldY });
+      }
       return;
     }
 
@@ -901,6 +957,14 @@ export class MpGameEngine {
       if (this.toastTimer <= 0) {
         this.toast = null;
         this.errorMessage = null;
+        this.dirty = true;
+      }
+    }
+
+    if (this.emoteTimer > 0) {
+      this.emoteTimer -= dt;
+      if (this.emoteTimer <= 0) {
+        this.activeEmote = null;
         this.dirty = true;
       }
     }
@@ -1114,6 +1178,9 @@ export class MpGameEngine {
       muted: this.sound.isMuted(),
       toast: this.toast,
       toastTone: this.toastTone,
+      rttMs: this.rttMs,
+      openRooms: this.openRooms,
+      activeEmote: this.activeEmote,
     });
   }
 }

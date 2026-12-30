@@ -643,3 +643,29 @@ export function TargetModeIcon({ mode, className = 'w-3 h-3' }: { mode: string; 
     </svg>
   );
 }
+
+export function EmoteIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden="true">
+      <path
+        d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8A2.5 2.5 0 0 1 17.5 16H11l-4.5 4v-4h-.01A2.5 2.5 0 0 1 4 13.5v-8z"
+        fill="#f0c869"
+        stroke="#2b1e0a"
+        strokeWidth="1.9"
+        strokeLinejoin="round"
+      />
+      <circle cx="9.2" cy="9.5" r="1.25" fill="#2b1e0a" />
+      <circle cx="14.8" cy="9.5" r="1.25" fill="#2b1e0a" />
+      <path d="M9.4 12.6c1.5 1.1 3.7 1.1 5.2 0" stroke="#2b1e0a" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function RefreshIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20 11a8 8 0 1 0-2.1 5.4" />
+      <path d="M20 5v6h-6" />
+    </svg>
+  );
+}

@@ -418,4 +418,40 @@ export class SoundEngine {
     osc.start(t);
     osc.stop(t + 0.1);
   }
+
+  public playEmote(): void {
+    const ctx = this.ensureReady();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const notes = [659.25, 880];
+    notes.forEach((f, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, t + i * 0.055);
+      gain.gain.setValueAtTime(0.055, t + i * 0.055);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + i * 0.055 + 0.14);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t + i * 0.055);
+      osc.stop(t + i * 0.055 + 0.15);
+    });
+  }
+
+  public playPing(): void {
+    const ctx = this.ensureReady();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(1180, t);
+    osc.frequency.exponentialRampToValueAtTime(760, t + 0.12);
+    gain.gain.setValueAtTime(0.065, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.17);
+  }
 }

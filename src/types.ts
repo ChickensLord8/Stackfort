@@ -219,6 +219,9 @@ export interface HudSnapshot {
   isVictory: boolean;
   toast: string | null;
   toastTone: 'info' | 'warn' | 'good';
+  nextWaveTitle: string;
+  nextWaveSummary: string;
+  nextWaveIsBoss: boolean;
 }
 
 export const GRID_COLS = 22;

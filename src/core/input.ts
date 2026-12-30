@@ -17,13 +17,13 @@ export class InputManager {
   private keysJustPressed = new Set<string>();
   private canvas: HTMLCanvasElement;
   private getCamera: () => CameraTransform;
-  private onPointerClick: (worldX: number, worldY: number, button: number) => void;
+  private onPointerClick: (worldX: number, worldY: number, button: number, shiftKey: boolean) => void;
   private onContextCancel: () => void;
 
   constructor(
     canvas: HTMLCanvasElement,
     getCamera: () => CameraTransform,
-    onPointerClick: (worldX: number, worldY: number, button: number) => void,
+    onPointerClick: (worldX: number, worldY: number, button: number, shiftKey: boolean) => void,
     onContextCancel: () => void,
   ) {
     this.canvas = canvas;
@@ -81,7 +81,7 @@ export class InputManager {
     const w = this.screenToWorld(e.clientX, e.clientY);
     this.worldX = w.x;
     this.worldY = w.y;
-    this.onPointerClick(w.x, w.y, e.button);
+    this.onPointerClick(w.x, w.y, e.button, e.shiftKey);
   };
 
   private handleContextMenu = (e: MouseEvent) => {

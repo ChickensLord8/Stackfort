@@ -240,6 +240,27 @@ export function HudOverlay({
         </div>
       </div>
 
+      {/* Next-wave preview readout between waves */}
+      {waveReady && hud.nextWaveSummary && (
+        <div className="pointer-events-none mx-auto mt-1.5 max-w-[96vw] text-center animate-toast-in">
+          <div
+            className={`inline-flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-[11px] sm:text-xs font-semibold tracking-wide hud-stroke tabular-nums ${
+              hud.nextWaveIsBoss ? 'text-[#fde047]' : 'text-[#f2e8cf]/92'
+            }`}
+          >
+            <span className="font-bold">
+              {hud.nextWaveIsBoss ? `BOSS Wave ${hud.wave + 1}` : `Next · Wave ${hud.wave + 1}`}
+            </span>
+            <span aria-hidden="true" className="opacity-60">·</span>
+            <span>{hud.nextWaveTitle}</span>
+            <span aria-hidden="true" className="opacity-60">·</span>
+            <span className={hud.nextWaveIsBoss ? 'text-[#f5d0fe]' : 'text-[#fde68a]'}>
+              {hud.nextWaveSummary}
+            </span>
+          </div>
+        </div>
+      )}
+
       <div className="flex-1" />
 
       {/* Transient non-blocking toast message tucked above the tower dock */}
@@ -491,6 +512,10 @@ export function HudOverlay({
             </div>
           )}
         </div>
+      </div>
+
+      <div className="pointer-events-none hidden md:block text-center text-[10px] font-medium tracking-wide text-[#efe4cb]/70 hud-stroke mt-1">
+        1–3 Towers · Space Send Wave · F Speed · U Upgrade · X Sell · Esc Cancel
       </div>
     </div>
   );

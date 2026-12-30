@@ -33,6 +33,9 @@ const INITIAL_MP_STATE: MpHudState = {
   muted: false,
   toast: null,
   toastTone: 'info',
+  rttMs: null,
+  openRooms: [],
+  activeEmote: null,
 };
 
 export default function App() {
@@ -136,6 +139,7 @@ export default function App() {
           onQuickMatch={(name, role) => mpEngineRef.current?.quickMatch(name, role)}
           onCreateRoom={(name, role) => mpEngineRef.current?.createRoom(name, role)}
           onJoinRoom={(code, name) => mpEngineRef.current?.joinRoom(code, name)}
+          onRefreshRooms={() => mpEngineRef.current?.requestRoomsList()}
           onSwapRole={() => mpEngineRef.current?.swapRole()}
           onSetReady={(ready) => mpEngineRef.current?.setReady(ready)}
           onLeaveRoom={() => mpEngineRef.current?.leaveRoom()}
@@ -158,6 +162,7 @@ export default function App() {
           onCloseInspector={() => mpEngineRef.current?.cancelSelection()}
           onSendUnit={(type) => mpEngineRef.current?.sendUnit(type)}
           onTriggerHaste={() => mpEngineRef.current?.triggerHaste()}
+          onSendEmote={(emote) => mpEngineRef.current?.sendEmote(emote)}
           onToggleMute={() => mpEngineRef.current?.toggleMute()}
           onLeave={() => mpEngineRef.current?.leaveRoom()}
         />

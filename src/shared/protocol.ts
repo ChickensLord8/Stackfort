@@ -1,5 +1,5 @@
 import { EnemyType, GridCoord, TargetingMode, TowerType } from '../types';
-import { PlayerRole, RoomPhase } from './mpRules';
+import { MpEmoteId, PlayerRole, RoomPhase } from './mpRules';
 
 export interface LobbyPlayerInfo {
   role: PlayerRole;
@@ -16,6 +16,16 @@ export interface RoomSummary {
   attacker: LobbyPlayerInfo | null;
   winner: PlayerRole | null;
   winReason: 'breach' | 'survived' | 'forfeit' | null;
+  matchNumber: number;
+  defenderWins: number;
+  attackerWins: number;
+}
+
+export interface OpenRoomListing {
+  code: string;
+  hostName: string;
+  openRole: PlayerRole;
+  createdAt: number;
 }
 
 export interface NetTower {
@@ -103,10 +113,12 @@ export type NetEvent =
   | { kind: 'haste'; duration: number }
   | { kind: 'phase'; phase: number; label: string }
   | { kind: 'toast'; text: string; tone: 'info' | 'warn' | 'good'; targetRole?: PlayerRole }
-  | { kind: 'ping'; role: PlayerRole; x: number; y: number };
+  | { kind: 'ping'; role: PlayerRole; x: number; y: number }
+  | { kind: 'emote'; role: PlayerRole; emote: MpEmoteId; label: string; name: string };
 
 // ── Client -> Server Messages ──
 export type ClientMessage =
+  | { type: 'list_rooms' }
   | { type: 'quick_match'; name: string; preferredRole?: PlayerRole | 'any' }
   | { type: 'create_room'; name: string; preferredRole?: PlayerRole | 'any' }
   | { type: 'join_room'; code: string; name: string; token?: string }
@@ -122,10 +134,12 @@ export type ClientMessage =
   | { type: 'use_haste' }
   | { type: 'rematch'; swapSides: boolean }
   | { type: 'cursor_ping'; x: number; y: number }
+  | { type: 'send_emote'; emote: MpEmoteId }
   | { type: 'ping'; ts: number };
 
 // ── Server -> Client Messages ──
 export type ServerMessage =
+  | { type: 'rooms_list'; rooms: OpenRoomListing[] }
   | { type: 'joined'; room: RoomSummary; role: PlayerRole; token: string; snapshot?: MatchSnapshot }
   | { type: 'room_update'; room: RoomSummary }
   | { type: 'match_state'; snapshot: MatchSnapshot; events: NetEvent[] }

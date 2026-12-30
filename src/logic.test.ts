@@ -27,11 +27,17 @@ import {
   computeRoomCode,
   getBreachEssenceReward,
   getSiegePhase,
+  getSiegePhaseSegments,
+  isValidEmoteId,
   MP_BREACH_ESSENCE_PER_LIFE,
+  MP_EMOTE_ORDER,
+  MP_EMOTES,
+  MP_MATCH_DURATION,
   MP_UNIT_CARDS,
   MP_UNIT_ORDER,
   sanitizePlayerName,
   sanitizeRoomCode,
+  swapSeriesScores,
 } from './shared/mpRules';
 import { EnemyEntity, EnemyType, TargetingMode, TILE_SIZE, TowerEntity, TowerType } from './types';
 
@@ -236,4 +242,33 @@ test('multiplayer unit cards, siege phases, and sanitization helpers work proper
   assert.equal(getBreachEssenceReward(5), MP_BREACH_ESSENCE_PER_LIFE * 5);
   assert.equal(getBreachEssenceReward(0), 0);
   assert.equal(getBreachEssenceReward(-3), 0);
+});
+
+test('multiplayer emotes, siege phase timeline, and series score swap work cleanly', () => {
+  assert.equal(MP_EMOTE_ORDER.length, 4);
+  for (const id of MP_EMOTE_ORDER) {
+    assert.equal(isValidEmoteId(id), true);
+    assert.ok(MP_EMOTES[id].label.length > 0);
+  }
+  assert.equal(isValidEmoteId('invalid_emote'), false);
+
+  const startSegs = getSiegePhaseSegments(0);
+  assert.equal(startSegs.length, 4);
+  assert.equal(startSegs[0].active, true);
+  assert.equal(startSegs[0].fillPct, 0);
+  const totalWidth = startSegs.reduce((sum, s) => sum + s.widthPct, 0);
+  assert.ok(Math.abs(totalWidth - 100) < 0.01);
+
+  const midSegs = getSiegePhaseSegments(75);
+  assert.equal(midSegs[0].fillPct, 100);
+  assert.equal(midSegs[1].active, true);
+  assert.equal(midSegs[1].fillPct, 50);
+  assert.equal(midSegs[2].fillPct, 0);
+
+  const endSegs = getSiegePhaseSegments(MP_MATCH_DURATION + 30);
+  assert.equal(endSegs[3].active, true);
+  assert.equal(endSegs[3].fillPct, 100);
+
+  assert.deepEqual(swapSeriesScores(2, 1, false), { defenderWins: 2, attackerWins: 1 });
+  assert.deepEqual(swapSeriesScores(2, 1, true), { defenderWins: 1, attackerWins: 2 });
 });

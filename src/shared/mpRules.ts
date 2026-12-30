@@ -167,3 +167,72 @@ export function clampWorldCoord(x: number, y: number): { x: number; y: number } 
     y: Math.max(0, Math.min(maxY, y)),
   };
 }
+
+export type MpEmoteId = 'nice_maze' | 'hold_gate' | 'incoming' | 'gg';
+
+export interface MpEmoteDef {
+  id: MpEmoteId;
+  shortLabel: string;
+  label: string;
+}
+
+export const MP_EMOTES: Record<MpEmoteId, MpEmoteDef> = {
+  nice_maze: { id: 'nice_maze', shortLabel: 'Nice!', label: 'Nice maze!' },
+  hold_gate: { id: 'hold_gate', shortLabel: 'Hold!', label: 'Hold the gate!' },
+  incoming: { id: 'incoming', shortLabel: 'Push!', label: 'Incoming wave!' },
+  gg: { id: 'gg', shortLabel: 'GG!', label: 'Good game!' },
+};
+
+export const MP_EMOTE_ORDER: MpEmoteId[] = ['nice_maze', 'hold_gate', 'incoming', 'gg'];
+export const MP_EMOTE_COOLDOWN_MS = 1500;
+
+export function isValidEmoteId(value: unknown): value is MpEmoteId {
+  return (
+    value === 'nice_maze' ||
+    value === 'hold_gate' ||
+    value === 'incoming' ||
+    value === 'gg'
+  );
+}
+
+export interface SiegeSegmentProgress {
+  phase: number;
+  label: string;
+  widthPct: number;
+  fillPct: number;
+  active: boolean;
+}
+
+const SIEGE_BOUNDS: Array<{ phase: number; label: string; start: number; end: number }> = [
+  { phase: 1, label: 'Skirmish', start: 0, end: 45 },
+  { phase: 2, label: 'Siege', start: 45, end: 105 },
+  { phase: 3, label: 'Onslaught', start: 105, end: 170 },
+  { phase: 4, label: 'Sudden Death', start: 170, end: MP_MATCH_DURATION },
+];
+
+export function getSiegePhaseSegments(elapsedSec: number): SiegeSegmentProgress[] {
+  const clamped = Math.max(0, Math.min(MP_MATCH_DURATION, elapsedSec));
+  return SIEGE_BOUNDS.map((b) => {
+    const dur = Math.max(1, b.end - b.start);
+    const fill = Math.max(0, Math.min(1, (clamped - b.start) / dur));
+    const active = clamped >= b.start && (clamped < b.end || b.phase === 4);
+    return {
+      phase: b.phase,
+      label: b.label,
+      widthPct: (dur / MP_MATCH_DURATION) * 100,
+      fillPct: Math.round(fill * 100),
+      active,
+    };
+  });
+}
+
+export function swapSeriesScores(
+  defenderWins: number,
+  attackerWins: number,
+  swapSides: boolean,
+): { defenderWins: number; attackerWins: number } {
+  return swapSides
+    ? { defenderWins: attackerWins, attackerWins: defenderWins }
+    : { defenderWins, attackerWins };
+}
+

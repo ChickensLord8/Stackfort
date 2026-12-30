@@ -77,15 +77,15 @@ export function TitleOverlay({ onStartSolo, onOpenMultiplayer, bestWave }: Title
         </svg>
 
         <p className="mt-2.5 max-w-md text-sm sm:text-base font-medium tracking-wide text-[#f2e8cf] hud-stroke">
-          Sprite-stacked maze defense · Build fortresses or lead the siege
+          Sprite-stacked 2.5D maze defense · Build winding fortresses or lead the siege
         </p>
 
-        <div className="mt-6 sm:mt-7 flex w-full max-w-[300px] sm:max-w-none flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
+        <div className="mt-6 sm:mt-7 flex w-full max-w-[310px] sm:max-w-none flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
           <button
             type="button"
             data-mp="true"
             onClick={onOpenMultiplayer}
-            className="btn-brass cursor-pointer flex min-h-[52px] items-center justify-center gap-2.5 rounded-lg px-7 py-3 font-display text-2xl font-extrabold tracking-wider uppercase whitespace-nowrap"
+            className="btn-brass cursor-pointer flex min-h-[54px] items-center justify-center gap-2.5 rounded-lg px-7 py-3 font-display text-2xl font-extrabold tracking-wider uppercase whitespace-nowrap"
           >
             <UsersIcon className="w-6 h-6 shrink-0" />
             <span>1v1 Multiplayer</span>
@@ -95,15 +95,22 @@ export function TitleOverlay({ onStartSolo, onOpenMultiplayer, bestWave }: Title
             type="button"
             data-start="true"
             onClick={onStartSolo}
-            className="btn-slate cursor-pointer flex min-h-[52px] items-center justify-center gap-2.5 rounded-lg px-7 py-3 font-display text-2xl font-bold tracking-wider uppercase whitespace-nowrap"
+            className="btn-slate cursor-pointer flex min-h-[54px] items-center justify-center gap-2.5 rounded-lg px-7 py-3 font-display text-2xl font-bold tracking-wider uppercase whitespace-nowrap"
           >
             <ShieldIcon className="w-6 h-6 shrink-0" />
             <span>Play Solo</span>
           </button>
         </div>
 
+        {/* Unboxed mode overview strip */}
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs font-medium text-[#efe4cb]/90 hud-stroke">
+          <span>Live 1v1 duels · Open rooms &amp; rematches</span>
+          <span aria-hidden="true" className="opacity-50">·</span>
+          <span>10 escalating solo waves</span>
+        </div>
+
         {bestWave > 0 && (
-          <div className="mt-4 flex items-center justify-center gap-1.5 text-xs font-semibold tracking-wide text-[#f7e2a8] hud-stroke tabular-nums">
+          <div className="mt-3 flex items-center justify-center gap-1.5 text-xs font-bold tracking-wide text-[#f7e2a8] hud-stroke tabular-nums">
             <CrownIcon className="w-4 h-4 shrink-0" />
             <span>Solo best · Wave {bestWave}</span>
           </div>

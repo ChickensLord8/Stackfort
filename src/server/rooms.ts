@@ -32,6 +32,8 @@ import {
   MP_HASTE_DURATION,
   MP_HASTE_MULTIPLIER,
   MP_INITIAL_ATTACKER_ESSENCE,
+  MP_EMOTE_COOLDOWN_MS,
+  MP_EMOTES,
   MP_INITIAL_ATTACKER_INCOME,
   MP_INITIAL_DEFENDER_GOLD,
   MP_INITIAL_DEFENDER_INCOME,
@@ -42,14 +44,17 @@ import {
   MP_UNIT_CARDS,
   PlayerRole,
   RoomPhase,
+  isValidEmoteId,
   sanitizePlayerName,
   sanitizeRoomCode,
+  swapSeriesScores,
 } from '../shared/mpRules';
 import {
   ClientMessage,
   LobbyPlayerInfo,
   MatchSnapshot,
   NetEvent,
+  OpenRoomListing,
   RoomSummary,
   ServerMessage,
 } from '../shared/protocol';
@@ -78,6 +83,7 @@ interface PlayerSeat {
   ready: boolean;
   ws: WebSocket | null;
   disconnectedAt: number | null;
+  lastEmoteAt: number;
 }
 
 interface QueuedSend {
@@ -104,6 +110,9 @@ export class RoomInstance {
   public attacker: PlayerSeat | null = null;
   public winner: PlayerRole | null = null;
   public winReason: RoomSummary['winReason'] = null;
+  public matchNumber = 1;
+  public defenderWins = 0;
+  public attackerWins = 0;
   public createdAt = Date.now();
   public lastActivityAt = Date.now();
 
@@ -185,6 +194,21 @@ export class RoomInstance {
       attacker: mapSeat(this.attacker),
       winner: this.winner,
       winReason: this.winReason,
+      matchNumber: this.matchNumber,
+      defenderWins: this.defenderWins,
+      attackerWins: this.attackerWins,
+    };
+  }
+
+  public toOpenListing(): OpenRoomListing | null {
+    if (!this.isOpenForQuickMatch()) return null;
+    const host = this.defender ?? this.attacker;
+    if (!host || !host.ws) return null;
+    return {
+      code: this.code,
+      hostName: host.name,
+      openRole: this.defender ? 'attacker' : 'defender',
+      createdAt: this.createdAt,
     };
   }
 
@@ -221,6 +245,7 @@ export class RoomInstance {
       ready: false,
       ws,
       disconnectedAt: null,
+      lastEmoteAt: 0,
     };
     this.setSeat(role, seat);
     this.lastActivityAt = Date.now();
@@ -285,6 +310,10 @@ export class RoomInstance {
       this.defender = oldAtk;
       this.attacker = oldDef;
     }
+    const swapped = swapSeriesScores(this.defenderWins, this.attackerWins, swapSides);
+    this.defenderWins = swapped.defenderWins;
+    this.attackerWins = swapped.attackerWins;
+    this.matchNumber += 1;
     this.defender.ready = true;
     this.attacker.ready = true;
     this.winner = null;
@@ -425,6 +454,8 @@ export class RoomInstance {
     this.phase = 'ended';
     this.winner = winner;
     this.winReason = reason;
+    if (winner === 'defender') this.defenderWins += 1;
+    else this.attackerWins += 1;
     if (this.defender) this.defender.ready = false;
     if (this.attacker) this.attacker.ready = false;
     this.broadcast({
@@ -784,6 +815,20 @@ export class RoomInstance {
       this.pendingEvents.push({ kind: 'ping', role: seat.role, x: clamped.x, y: clamped.y });
       return;
     }
+    if (msg.type === 'send_emote') {
+      if (!isValidEmoteId(msg.emote)) return;
+      const now = Date.now();
+      if (now - seat.lastEmoteAt < MP_EMOTE_COOLDOWN_MS) return;
+      seat.lastEmoteAt = now;
+      this.pendingEvents.push({
+        kind: 'emote',
+        role: seat.role,
+        emote: msg.emote,
+        label: MP_EMOTES[msg.emote].label,
+        name: seat.name,
+      });
+      return;
+    }
 
     if (this.phase !== 'playing') return;
 
@@ -1100,6 +1145,21 @@ export class RoomManager {
     if (msg.type === 'ping') {
       try {
         ws.send(JSON.stringify({ type: 'pong', ts: msg.ts } satisfies ServerMessage));
+      } catch {
+        // ignore
+      }
+      return;
+    }
+
+    if (msg.type === 'list_rooms') {
+      const open: OpenRoomListing[] = [];
+      for (const room of this.rooms.values()) {
+        const listing = room.toOpenListing();
+        if (listing) open.push(listing);
+      }
+      open.sort((a, b) => b.createdAt - a.createdAt);
+      try {
+        ws.send(JSON.stringify({ type: 'rooms_list', rooms: open.slice(0, 12) } satisfies ServerMessage));
       } catch {
         // ignore
       }

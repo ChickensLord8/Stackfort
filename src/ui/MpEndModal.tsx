@@ -59,8 +59,20 @@ export function MpEndModal({ mp, onRematch, onLeave }: MpEndModalProps) {
           </span>
         </p>
 
+        <div className="mt-3.5 inline-flex items-center justify-center gap-2 text-xs font-bold tracking-wide text-[#e6d7b8] tabular-nums">
+          <span className="text-[#93c5fd]">
+            Defender {mp.room.defenderWins}
+          </span>
+          <span className="text-[#b8aa90]">–</span>
+          <span className="text-[#fdba74]">
+            {mp.room.attackerWins} Attacker
+          </span>
+          <span aria-hidden="true" className="opacity-50">·</span>
+          <span className="text-[#cbbfa6]">Match #{mp.room.matchNumber}</span>
+        </div>
+
         {stats && (
-          <div className="mt-5 grid grid-cols-3 gap-x-2 gap-y-3 border-y border-[#a68656]/30 py-4 text-center tabular-nums">
+          <div className="mt-3.5 grid grid-cols-3 gap-x-2 gap-y-3 border-y border-[#a68656]/30 py-4 text-center tabular-nums">
             <div>
               <div className="text-[11px] font-medium text-[#b8aa90]">Lives Left</div>
               <div className="font-display text-2xl font-bold text-[#f8f0dc]">{mp.match?.lives ?? 0}</div>

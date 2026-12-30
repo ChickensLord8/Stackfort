@@ -1,12 +1,17 @@
+import { useState } from 'react';
 import { TOWER_DEFS, TOWER_ORDER } from '../entities/towers';
 import { MpHudState } from '../core/mpEngine';
 import {
+  getSiegePhaseSegments,
   MP_BARRAGE_COOLDOWN,
   MP_BARRAGE_COST,
+  MP_EMOTE_ORDER,
+  MP_EMOTES,
   MP_HASTE_COOLDOWN,
   MP_HASTE_COST,
   MP_UNIT_CARDS,
   MP_UNIT_ORDER,
+  MpEmoteId,
 } from '../shared/mpRules';
 import { EnemyType, TargetingMode, TowerType } from '../types';
 import {
@@ -14,6 +19,7 @@ import {
   ClockIcon,
   CloseIcon,
   CoinIcon,
+  EmoteIcon,
   EnemyUnitIcon,
   EssenceIcon,
   HeartIcon,
@@ -40,6 +46,7 @@ interface MpHudOverlayProps {
   onCloseInspector: () => void;
   onSendUnit: (type: EnemyType) => void;
   onTriggerHaste: () => void;
+  onSendEmote: (emote: MpEmoteId) => void;
   onToggleMute: () => void;
   onLeave: () => void;
 }
@@ -67,9 +74,11 @@ export function MpHudOverlay({
   onCloseInspector,
   onSendUnit,
   onTriggerHaste,
+  onSendEmote,
   onToggleMute,
   onLeave,
 }: MpHudOverlayProps) {
+  const [emoteOpen, setEmoteOpen] = useState(false);
   const m = mp.match;
   if (!m || !mp.role || !mp.room) return null;
 
@@ -80,6 +89,15 @@ export function MpHudOverlay({
   const timeLow = m.timeRemaining <= 30;
   const barrageCdPct = m.barrageCooldown > 0 ? Math.min(100, (m.barrageCooldown / MP_BARRAGE_COOLDOWN) * 100) : 0;
   const hasteCdPct = m.hasteCooldown > 0 ? Math.min(100, (m.hasteCooldown / MP_HASTE_COOLDOWN) * 100) : 0;
+  const siegeSegments = getSiegePhaseSegments(m.elapsed);
+  const rttColor =
+    mp.rttMs === null
+      ? 'text-[#cbbfa6]'
+      : mp.rttMs < 80
+        ? 'text-[#86efac]'
+        : mp.rttMs < 160
+          ? 'text-[#fde68a]'
+          : 'text-[#f87171]';
 
   return (
     <div className="pointer-events-none safe-hud fixed inset-0 z-10 flex flex-col justify-between">
@@ -158,19 +176,66 @@ export function MpHudOverlay({
             </span>
           </div>
 
-          {/* Live WebSocket connection indicator for opponent */}
+          {/* Live WebSocket connection indicator & RTT latency */}
           <div
-            className="panel-wood flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold"
-            title={oppSeat?.connected ? `${oppSeat.name} connected` : 'Reconnecting'}
+            className="panel-wood flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold tabular-nums"
+            title={
+              oppSeat?.connected
+                ? `${oppSeat.name} connected${mp.rttMs !== null ? ` (${mp.rttMs}ms ping)` : ''}`
+                : 'Reconnecting'
+            }
           >
             <span
               className={`h-2 w-2 rounded-full shrink-0 ${
                 oppSeat?.connected ? 'bg-[#4ade80]' : 'bg-[#facc15]'
               }`}
             />
-            <span className="hidden sm:inline max-w-[96px] truncate text-[#f8f0dc]">
+            <span className="hidden sm:inline max-w-[88px] truncate text-[#f8f0dc]">
               {oppSeat?.connected ? oppSeat.name : 'Reconnecting'}
             </span>
+            {mp.rttMs !== null && (
+              <span className={`hidden md:inline text-[10px] font-bold ${rttColor}`}>
+                {mp.rttMs}ms
+              </span>
+            )}
+          </div>
+
+          {/* Quick Emote Picker Toggle */}
+          <div className="relative">
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label="Send quick emote"
+              aria-expanded={emoteOpen}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setEmoteOpen((prev) => !prev);
+              }}
+              className={`cursor-pointer flex h-[36px] w-[36px] items-center justify-center rounded-lg shrink-0 ${
+                emoteOpen ? 'bg-[#5c4827] border-[1.5px] border-[#f2c155]' : 'btn-slate'
+              }`}
+              title="Quick Emotes"
+            >
+              <EmoteIcon className="w-[18px] h-[18px]" />
+            </button>
+            {emoteOpen && (
+              <div className="panel-wood absolute right-0 top-[42px] z-30 flex flex-col gap-1 rounded-xl p-1.5 min-w-[132px] animate-toast-in">
+                {MP_EMOTE_ORDER.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    data-emote={id}
+                    onClick={() => {
+                      onSendEmote(id);
+                      setEmoteOpen(false);
+                    }}
+                    className="cursor-pointer flex min-h-[34px] items-center justify-start rounded-md px-2.5 py-1 text-xs font-bold text-[#f8f0dc] hover:bg-[#4a3c2a] hover:text-[#fde07a] transition-colors whitespace-nowrap"
+                  >
+                    {MP_EMOTES[id].label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <button
@@ -201,6 +266,59 @@ export function MpHudOverlay({
           </button>
         </div>
       </div>
+
+      {/* Segmented 4-Phase Siege Timeline Bar */}
+      <div className="pointer-events-none mx-auto mt-1.5 flex w-full max-w-[260px] sm:max-w-[320px] items-center gap-1">
+        {siegeSegments.map((seg) => (
+          <div
+            key={seg.phase}
+            style={{ width: `${seg.widthPct}%` }}
+            title={`Phase ${seg.phase}: ${seg.label}`}
+            className={`relative h-1.5 overflow-hidden rounded-full border border-[#1a140d]/90 bg-[#17130d]/85 ${
+              seg.active ? 'ring-1 ring-[#f2c155]/70' : ''
+            }`}
+          >
+            <div
+              className={`h-full transition-[width] duration-200 ${
+                seg.phase === 4
+                  ? 'bg-[#ef4444]'
+                  : seg.phase === 3
+                    ? 'bg-[#f97316]'
+                    : seg.phase === 2
+                      ? 'bg-[#eab308]'
+                      : 'bg-[#60a5fa]'
+              }`}
+              style={{ width: `${seg.fillPct}%` }}
+            />
+          </div>
+        ))}
+      </div>
+
+      {/* Live Battle Emote Banner */}
+      {mp.activeEmote && (
+        <div
+          key={mp.activeEmote.id}
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none mx-auto mt-2 animate-toast-in"
+        >
+          <div
+            className={`emote-banner inline-flex items-center gap-2 rounded-lg border-[1.5px] px-3.5 py-1.5 text-xs sm:text-sm font-bold ${
+              mp.activeEmote.role === 'defender'
+                ? 'border-[#60a5fa] text-[#dbeafe]'
+                : 'border-[#fb923c] text-[#ffedd5]'
+            }`}
+          >
+            {mp.activeEmote.role === 'defender' ? (
+              <ShieldIcon className="w-4 h-4 shrink-0" />
+            ) : (
+              <SwordFlameIcon className="w-4 h-4 shrink-0" />
+            )}
+            <span className="opacity-80">{mp.activeEmote.name}:</span>
+            <span className="text-[#fde07a]">{mp.activeEmote.label}</span>
+          </div>
+        </div>
+      )}
 
       <div className="flex-1" />
 
@@ -380,7 +498,9 @@ export function MpHudOverlay({
                     }}
                     className={`cursor-pointer relative flex min-h-[48px] flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-1.5 rounded-lg px-1 sm:px-2.5 py-1.5 transition-all shrink-0 ${
                       affordable
-                        ? 'bg-[#362018] border border-[#b8673e]/70 hover:bg-[#4c2b1e] hover:border-[#fb923c] active:translate-y-0.5'
+                        ? type === EnemyType.Boss
+                          ? 'bg-[#421933] border boss-ready-glow hover:bg-[#572244] active:translate-y-0.5'
+                          : 'bg-[#362018] border border-[#b8673e]/70 hover:bg-[#4c2b1e] hover:border-[#fb923c] active:translate-y-0.5'
                         : 'bg-[#221a16] border border-[#4a3228]/45 opacity-55'
                     }`}
                     title={`${card.name} (${card.hotkey}) — ${card.role}`}
@@ -531,12 +651,41 @@ export function MpHudOverlay({
                   <div className="text-[10px] font-medium text-[#b8aa90]">
                     {st.type === TowerType.Frost ? 'Slow' : st.type === TowerType.Mortar ? 'Splash' : 'Rate'}
                   </div>
-                  <div className="font-display text-base font-bold text-[#f8f0dc]">
-                    {st.type === TowerType.Frost
-                      ? `${st.slowPercent}%`
-                      : st.type === TowerType.Mortar
-                        ? st.splashRadius.toFixed(1)
-                        : `${st.fireRate.toFixed(1)}/s`}
+                  <div className="font-display text-base font-bold text-[#f8f0dc] leading-tight">
+                    {st.type === TowerType.Frost ? (
+                      <>
+                        {st.slowPercent}%
+                        {!mp.selectedTowerReadOnly &&
+                          st.nextTierSlowPercent !== null &&
+                          st.nextTierSlowPercent !== st.slowPercent && (
+                            <span className="ml-0.5 text-[11px] font-bold text-[#38bdf8]">
+                              →{st.nextTierSlowPercent}%
+                            </span>
+                          )}
+                      </>
+                    ) : st.type === TowerType.Mortar ? (
+                      <>
+                        {st.splashRadius.toFixed(1)}
+                        {!mp.selectedTowerReadOnly &&
+                          st.nextTierSplash !== null &&
+                          st.nextTierSplash !== st.splashRadius && (
+                            <span className="ml-0.5 text-[11px] font-bold text-[#4ade80]">
+                              →{st.nextTierSplash.toFixed(1)}
+                            </span>
+                          )}
+                      </>
+                    ) : (
+                      <>
+                        {st.fireRate.toFixed(1)}/s
+                        {!mp.selectedTowerReadOnly &&
+                          st.nextTierFireRate !== null &&
+                          st.nextTierFireRate !== st.fireRate && (
+                            <span className="ml-0.5 text-[11px] font-bold text-[#4ade80]">
+                              →{st.nextTierFireRate.toFixed(1)}
+                            </span>
+                          )}
+                      </>
+                    )}
                   </div>
                 </div>
                 <div className="panel-recess rounded-md px-1 py-1.5">
@@ -619,6 +768,12 @@ export function MpHudOverlay({
             </div>
           )}
         </div>
+      </div>
+
+      <div className="pointer-events-none hidden md:block text-center text-[10px] font-medium tracking-wide text-[#efe4cb]/70 hud-stroke mt-1">
+        {isDefender
+          ? '1–3 Towers · Q Arrow Rain · U/X Upgrade/Sell · Shift+Click Ping'
+          : '1–4 Send Units · Q Warhorn Haste · Click Tower to Scout · Shift+Click Ping'}
       </div>
     </div>
   );

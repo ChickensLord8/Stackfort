@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MpHudState } from '../core/mpEngine';
 import { PlayerRole, sanitizeRoomCode } from '../shared/mpRules';
 import {
@@ -6,6 +6,7 @@ import {
   CheckReadyIcon,
   CopyLinkIcon,
   LeaveDoorIcon,
+  RefreshIcon,
   ShieldIcon,
   SwapSidesIcon,
   SwordFlameIcon,
@@ -18,6 +19,7 @@ interface MpLobbyOverlayProps {
   onQuickMatch: (name: string, role: PlayerRole | 'any') => void;
   onCreateRoom: (name: string, role: PlayerRole | 'any') => void;
   onJoinRoom: (code: string, name: string) => void;
+  onRefreshRooms: () => void;
   onSwapRole: () => void;
   onSetReady: (ready: boolean) => void;
   onLeaveRoom: () => void;
@@ -48,6 +50,7 @@ export function MpLobbyOverlay({
   onQuickMatch,
   onCreateRoom,
   onJoinRoom,
+  onRefreshRooms,
   onSwapRole,
   onSetReady,
   onLeaveRoom,
@@ -58,6 +61,16 @@ export function MpLobbyOverlay({
   const [joinCode, setJoinCode] = useState<string>(() => sanitizeRoomCode(initialRoomCode));
   const [copied, setCopied] = useState(false);
   const [showInviteFallback, setShowInviteFallback] = useState(false);
+
+  useEffect(() => {
+    if (mp.room) return;
+    onRefreshRooms();
+    const timer = window.setInterval(() => {
+      onRefreshRooms();
+    }, 5000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [Boolean(mp.room)]);
 
   const effectiveName = name.trim() || 'Commander';
   const inviteUrl = mp.room
@@ -106,7 +119,7 @@ export function MpLobbyOverlay({
 
       {!mp.room ? (
         /* ── Matchmaker / Create / Join Card ── */
-        <div className="pointer-events-auto panel-wood my-auto w-full max-w-[468px] rounded-xl p-5 sm:p-6 animate-modal-in">
+        <div className="pointer-events-auto panel-wood my-auto max-h-[92vh] w-full max-w-[468px] overflow-y-auto rounded-xl p-5 sm:p-6 animate-modal-in">
           <div className="flex items-start justify-between gap-3 border-b border-[#a68656]/30 pb-3.5">
             <div className="flex items-center gap-2.5 min-w-0">
               <UsersIcon className="w-7 h-7 shrink-0" />
@@ -235,10 +248,74 @@ export function MpLobbyOverlay({
               Join Room
             </button>
           </div>
+
+          {/* Live Open Rooms Browser */}
+          <div className="mt-4 border-t border-[#a68656]/25 pt-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#e6d7b8]">
+                <span>Open Rooms</span>
+                <span className="text-[11px] font-normal text-[#b8aa90] tabular-nums">
+                  · {mp.openRooms.length}
+                </span>
+              </div>
+              <button
+                type="button"
+                data-refresh-rooms="true"
+                onClick={onRefreshRooms}
+                className="cursor-pointer inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-[#cbbfa6] hover:bg-[#2f2820] hover:text-[#fde07a] transition-colors"
+                aria-label="Refresh open rooms"
+              >
+                <RefreshIcon className="w-3.5 h-3.5 shrink-0" />
+                <span>Refresh</span>
+              </button>
+            </div>
+
+            {mp.openRooms.length === 0 ? (
+              <p className="mt-2 text-center text-[11px] text-[#a99b82] py-2 panel-recess rounded-lg">
+                No open duels right now · Create a room or tap Quick Match
+              </p>
+            ) : (
+              <div className="mt-2 flex max-h-[128px] flex-col gap-1.5 overflow-y-auto pr-0.5">
+                {mp.openRooms.map((rm) => (
+                  <button
+                    key={rm.code}
+                    type="button"
+                    data-open-room={rm.code}
+                    onClick={() => {
+                      commitName();
+                      onJoinRoom(rm.code, effectiveName);
+                    }}
+                    className="panel-recess cursor-pointer flex min-h-[42px] items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left transition-colors hover:border-[#f2c155]/70 hover:bg-[#2b241c]"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-display text-lg font-extrabold tracking-[0.14em] text-[#fde07a] shrink-0">
+                        {rm.code}
+                      </span>
+                      <span className="truncate text-xs font-semibold text-[#f2e8cf]">
+                        {rm.hostName}
+                      </span>
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1 text-[11px] font-bold shrink-0 whitespace-nowrap ${
+                        rm.openRole === 'defender' ? 'text-[#93c5fd]' : 'text-[#fdba74]'
+                      }`}
+                    >
+                      {rm.openRole === 'defender' ? (
+                        <ShieldIcon className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <SwordFlameIcon className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span>Join {rm.openRole === 'defender' ? 'Def' : 'Atk'}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       ) : (
         /* ── Active Waiting Room / Side Selection / Countdown ── */
-        <div className="pointer-events-auto panel-wood my-auto w-full max-w-[548px] rounded-xl p-5 sm:p-6 animate-modal-in">
+        <div className="pointer-events-auto panel-wood my-auto max-h-[92vh] w-full max-w-[548px] overflow-y-auto rounded-xl p-5 sm:p-6 animate-modal-in">
           <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#a68656]/30 pb-3.5">
             <div>
               <div className="text-[11px] font-medium text-[#cbbfa6]">Room Code</div>
@@ -257,6 +334,11 @@ export function MpLobbyOverlay({
                   <CopyLinkIcon copied={copied} className="w-4 h-4 shrink-0" />
                   <span>{copied ? 'Copied' : 'Copy Invite'}</span>
                 </button>
+                {(mp.room.defenderWins > 0 || mp.room.attackerWins > 0) && (
+                  <span className="text-xs font-bold text-[#e6d7b8] tabular-nums">
+                    Series {mp.room.defenderWins}–{mp.room.attackerWins}
+                  </span>
+                )}
               </div>
             </div>
             <button

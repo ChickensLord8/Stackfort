@@ -418,6 +418,19 @@ function clampWorldCoord(x, y) {
     y: Math.max(0, Math.min(maxY, y))
   };
 }
+var MP_EMOTES = {
+  nice_maze: { id: "nice_maze", shortLabel: "Nice!", label: "Nice maze!" },
+  hold_gate: { id: "hold_gate", shortLabel: "Hold!", label: "Hold the gate!" },
+  incoming: { id: "incoming", shortLabel: "Push!", label: "Incoming wave!" },
+  gg: { id: "gg", shortLabel: "GG!", label: "Good game!" }
+};
+var MP_EMOTE_COOLDOWN_MS = 1500;
+function isValidEmoteId(value) {
+  return value === "nice_maze" || value === "hold_gate" || value === "incoming" || value === "gg";
+}
+function swapSeriesScores(defenderWins, attackerWins, swapSides) {
+  return swapSides ? { defenderWins: attackerWins, attackerWins: defenderWins } : { defenderWins, attackerWins };
+}
 
 // src/world/grid.ts
 function cellToWorld(col, row) {
@@ -733,6 +746,9 @@ var RoomInstance = class {
     this.attacker = null;
     this.winner = null;
     this.winReason = null;
+    this.matchNumber = 1;
+    this.defenderWins = 0;
+    this.attackerWins = 0;
     this.createdAt = Date.now();
     this.lastActivityAt = Date.now();
     // Authoritative match state
@@ -799,7 +815,21 @@ var RoomInstance = class {
       defender: mapSeat(this.defender),
       attacker: mapSeat(this.attacker),
       winner: this.winner,
-      winReason: this.winReason
+      winReason: this.winReason,
+      matchNumber: this.matchNumber,
+      defenderWins: this.defenderWins,
+      attackerWins: this.attackerWins
+    };
+  }
+  toOpenListing() {
+    if (!this.isOpenForQuickMatch()) return null;
+    const host = this.defender ?? this.attacker;
+    if (!host || !host.ws) return null;
+    return {
+      code: this.code,
+      hostName: host.name,
+      openRole: this.defender ? "attacker" : "defender",
+      createdAt: this.createdAt
     };
   }
   sendTo(seat, msg) {
@@ -829,7 +859,8 @@ var RoomInstance = class {
       name: sanitizePlayerName(rawName, fallback),
       ready: false,
       ws,
-      disconnectedAt: null
+      disconnectedAt: null,
+      lastEmoteAt: 0
     };
     this.setSeat(role, seat);
     this.lastActivityAt = Date.now();
@@ -887,6 +918,10 @@ var RoomInstance = class {
       this.defender = oldAtk;
       this.attacker = oldDef;
     }
+    const swapped = swapSeriesScores(this.defenderWins, this.attackerWins, swapSides);
+    this.defenderWins = swapped.defenderWins;
+    this.attackerWins = swapped.attackerWins;
+    this.matchNumber += 1;
     this.defender.ready = true;
     this.attacker.ready = true;
     this.winner = null;
@@ -1017,6 +1052,8 @@ var RoomInstance = class {
     this.phase = "ended";
     this.winner = winner;
     this.winReason = reason;
+    if (winner === "defender") this.defenderWins += 1;
+    else this.attackerWins += 1;
     if (this.defender) this.defender.ready = false;
     if (this.attacker) this.attacker.ready = false;
     this.broadcast({
@@ -1341,6 +1378,20 @@ var RoomInstance = class {
       this.pendingEvents.push({ kind: "ping", role: seat.role, x: clamped.x, y: clamped.y });
       return;
     }
+    if (msg.type === "send_emote") {
+      if (!isValidEmoteId(msg.emote)) return;
+      const now = Date.now();
+      if (now - seat.lastEmoteAt < MP_EMOTE_COOLDOWN_MS) return;
+      seat.lastEmoteAt = now;
+      this.pendingEvents.push({
+        kind: "emote",
+        role: seat.role,
+        emote: msg.emote,
+        label: MP_EMOTES[msg.emote].label,
+        name: seat.name
+      });
+      return;
+    }
     if (this.phase !== "playing") return;
     if (seat.role === "defender") {
       this.handleDefenderAction(seat, msg);
@@ -1633,6 +1684,19 @@ var RoomManager = class {
     if (msg.type === "ping") {
       try {
         ws.send(JSON.stringify({ type: "pong", ts: msg.ts }));
+      } catch {
+      }
+      return;
+    }
+    if (msg.type === "list_rooms") {
+      const open = [];
+      for (const room2 of this.rooms.values()) {
+        const listing = room2.toOpenListing();
+        if (listing) open.push(listing);
+      }
+      open.sort((a, b) => b.createdAt - a.createdAt);
+      try {
+        ws.send(JSON.stringify({ type: "rooms_list", rooms: open.slice(0, 12) }));
       } catch {
       }
       return;
