@@ -431,6 +431,18 @@ function isValidEmoteId(value) {
 function swapSeriesScores(defenderWins, attackerWins, swapSides) {
   return swapSides ? { defenderWins: attackerWins, attackerWins: defenderWins } : { defenderWins, attackerWins };
 }
+function isValidMapId(value) {
+  return value === "valley" || value === "twin_pillars" || value === "canyon";
+}
+function shouldStartMutualRematch(defenderVote, attackerVote) {
+  if (!defenderVote || !attackerVote) {
+    return { start: false, swapSides: false };
+  }
+  return {
+    start: true,
+    swapSides: defenderVote.swapSides && attackerVote.swapSides
+  };
+}
 
 // src/world/grid.ts
 function cellToWorld(col, row) {
@@ -456,6 +468,63 @@ function createRng(seed) {
     t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
     return ((t ^ t >>> 14) >>> 0) / 4294967296;
   };
+}
+function addBaseRimProps(props, nextId, rng, biome) {
+  const treeA = biome === "twin_pillars" ? "autumn_tree" : biome === "canyon" ? "pineSpruce" : "pineA";
+  const treeB = biome === "twin_pillars" ? "cypress" : biome === "canyon" ? "pineB" : "pineB";
+  const treeC = biome === "twin_pillars" ? "autumn_tree" : biome === "canyon" ? "pineSpruce" : "oak";
+  const rimSpots = [
+    // North forest border
+    { col: 0, row: 1, kind: treeA, ox: -4, oy: -4, sc: 1.08 },
+    { col: 1, row: 1, kind: treeB, ox: 6, oy: -10, sc: 0.96 },
+    { col: 2, row: 1, kind: treeC, ox: 0, oy: -16, sc: 0.88 },
+    { col: 3, row: 1, kind: treeA, ox: -6, oy: -12, sc: 0.82 },
+    { col: 3, row: 1, kind: "shrub", ox: 14, oy: -8, sc: 0.84 },
+    { col: 8, row: 1, kind: treeB, ox: 4, oy: -16, sc: 0.86 },
+    { col: 10, row: 1, kind: treeC, ox: 0, oy: -18, sc: 0.9 },
+    { col: 12, row: 1, kind: treeA, ox: -2, oy: -16, sc: 0.84 },
+    { col: 17, row: 1, kind: treeB, ox: 8, oy: -14, sc: 0.88 },
+    { col: 18, row: 1, kind: "shrub", ox: -12, oy: -10, sc: 0.86 },
+    { col: 19, row: 1, kind: treeA, ox: 2, oy: -14, sc: 0.92 },
+    { col: 20, row: 1, kind: treeC, ox: 4, oy: -10, sc: 0.98 },
+    { col: 21, row: 1, kind: treeB, ox: 4, oy: -6, sc: 1.08 },
+    // West & East border groves
+    { col: 0, row: 2, kind: treeB, ox: -12, oy: -2, sc: 0.98 },
+    { col: 0, row: 3, kind: treeA, ox: -14, oy: 0, sc: 0.88 },
+    { col: 0, row: 3, kind: "shrub", ox: 6, oy: -8, sc: 0.82 },
+    { col: 0, row: 7, kind: treeC, ox: -12, oy: 4, sc: 0.92 },
+    { col: 0, row: 8, kind: "shrub", ox: 4, oy: 6, sc: 0.8 },
+    { col: 0, row: 9, kind: treeA, ox: -10, oy: 4, sc: 0.98 },
+    { col: 0, row: 10, kind: treeB, ox: -4, oy: 8, sc: 1.08 },
+    { col: 21, row: 2, kind: treeA, ox: 12, oy: -2, sc: 0.98 },
+    { col: 21, row: 3, kind: "shrub", ox: -6, oy: 6, sc: 0.82 },
+    { col: 21, row: 4, kind: treeB, ox: 14, oy: 2, sc: 0.9 },
+    { col: 21, row: 8, kind: treeC, ox: 12, oy: 4, sc: 0.94 },
+    { col: 21, row: 9, kind: "shrub", ox: -4, oy: 8, sc: 0.84 },
+    { col: 21, row: 10, kind: treeA, ox: 4, oy: 8, sc: 1.06 },
+    // South forest border
+    { col: 2, row: 10, kind: treeB, ox: -2, oy: 16, sc: 0.9 },
+    { col: 3, row: 10, kind: "shrub", ox: 12, oy: 14, sc: 0.82 },
+    { col: 4, row: 10, kind: "stump", ox: 2, oy: 18, sc: 0.92 },
+    { col: 6, row: 10, kind: treeC, ox: 0, oy: 18, sc: 0.9 },
+    { col: 14, row: 10, kind: treeA, ox: -4, oy: 18, sc: 0.9 },
+    { col: 15, row: 10, kind: "log", ox: 6, oy: 17, sc: 0.88 },
+    { col: 16, row: 10, kind: treeB, ox: 4, oy: 16, sc: 0.88 },
+    { col: 18, row: 10, kind: treeC, ox: 0, oy: 16, sc: 0.94 },
+    { col: 19, row: 10, kind: "shrub", ox: 8, oy: 14, sc: 0.88 }
+  ];
+  for (const s of rimSpots) {
+    props.push({
+      id: nextId(),
+      kind: s.kind,
+      col: s.col,
+      row: s.row,
+      offsetX: s.ox ?? 0,
+      offsetY: s.oy ?? 0,
+      rotation: rng() * Math.PI * 2,
+      scale: s.sc ?? 1
+    });
+  }
 }
 function createValleyMap() {
   const cols = GRID_COLS;
@@ -495,61 +564,45 @@ function createValleyMap() {
   const rng = createRng(42077);
   const props = [];
   let propId = 1;
+  const nextId = () => propId++;
   for (const r of rockCells) {
     props.push({
-      id: propId++,
+      id: nextId(),
       kind: "boulder",
       col: r.col,
       row: r.row,
       offsetX: 0,
       offsetY: 0,
       rotation: rng() * Math.PI * 2,
-      scale: 1
+      scale: 1.04
     });
   }
-  const rimSpots = [
-    { col: 0, row: 1, kind: "pineA", ox: -4, oy: -4, sc: 1.05 },
-    { col: 1, row: 1, kind: "pineB", ox: 6, oy: -10, sc: 0.92 },
-    { col: 2, row: 1, kind: "oak", ox: 0, oy: -16, sc: 0.85 },
-    { col: 3, row: 1, kind: "pineA", ox: -6, oy: -12, sc: 0.8 },
-    { col: 8, row: 1, kind: "pineB", ox: 4, oy: -16, sc: 0.82 },
-    { col: 10, row: 1, kind: "oak", ox: 0, oy: -18, sc: 0.86 },
-    { col: 12, row: 1, kind: "pineA", ox: -2, oy: -16, sc: 0.8 },
-    { col: 17, row: 1, kind: "pineB", ox: 8, oy: -14, sc: 0.84 },
-    { col: 19, row: 1, kind: "pineA", ox: 2, oy: -14, sc: 0.9 },
-    { col: 20, row: 1, kind: "oak", ox: 4, oy: -10, sc: 0.95 },
-    { col: 21, row: 1, kind: "pineB", ox: 4, oy: -6, sc: 1.05 },
-    { col: 0, row: 2, kind: "pineB", ox: -12, oy: -2, sc: 0.95 },
-    { col: 0, row: 3, kind: "pineA", ox: -14, oy: 0, sc: 0.86 },
-    { col: 0, row: 7, kind: "oak", ox: -12, oy: 4, sc: 0.9 },
-    { col: 0, row: 9, kind: "pineA", ox: -10, oy: 4, sc: 0.96 },
-    { col: 0, row: 10, kind: "pineB", ox: -4, oy: 8, sc: 1.05 },
-    { col: 21, row: 2, kind: "pineA", ox: 12, oy: -2, sc: 0.96 },
-    { col: 21, row: 4, kind: "pineB", ox: 14, oy: 2, sc: 0.88 },
-    { col: 21, row: 8, kind: "oak", ox: 12, oy: 4, sc: 0.92 },
-    { col: 21, row: 10, kind: "pineA", ox: 4, oy: 8, sc: 1.04 },
-    { col: 2, row: 10, kind: "pineB", ox: -2, oy: 16, sc: 0.86 },
-    { col: 4, row: 10, kind: "stump", ox: 2, oy: 18, sc: 0.9 },
-    { col: 6, row: 10, kind: "oak", ox: 0, oy: 18, sc: 0.86 },
-    { col: 14, row: 10, kind: "pineA", ox: -4, oy: 18, sc: 0.86 },
-    { col: 16, row: 10, kind: "pineB", ox: 4, oy: 16, sc: 0.84 },
-    { col: 18, row: 10, kind: "oak", ox: 0, oy: 16, sc: 0.9 },
-    // Warm lanterns flanking spawn portal & castle gate
+  addBaseRimProps(props, nextId, rng, "valley");
+  const extraProps = [
     { col: 1, row: 4, kind: "lantern", ox: 18, oy: 12, sc: 1 },
     { col: 1, row: 6, kind: "lantern", ox: 18, oy: -12, sc: 1 },
+    { col: 0, row: 4, kind: "banner_red", ox: 18, oy: 14, sc: 1.02 },
+    { col: 0, row: 6, kind: "banner_red", ox: 18, oy: -14, sc: 1.02 },
     { col: 20, row: 5, kind: "lantern", ox: -22, oy: 14, sc: 1 },
     { col: 20, row: 7, kind: "lantern", ox: -22, oy: -14, sc: 1 },
-    // Riverbank reeds hugging the water edges
-    { col: 4, row: 1, kind: "reeds", ox: -18, oy: 18, sc: 0.95 },
-    { col: 7, row: 1, kind: "reeds", ox: 18, oy: 18, sc: 0.9 },
-    { col: 13, row: 1, kind: "reeds", ox: -18, oy: 18, sc: 0.95 },
-    { col: 16, row: 1, kind: "reeds", ox: 18, oy: 18, sc: 0.88 },
-    { col: 8, row: 10, kind: "reeds", ox: -18, oy: -16, sc: 0.92 },
-    { col: 12, row: 10, kind: "reeds", ox: 18, oy: -16, sc: 0.95 }
+    { col: 21, row: 5, kind: "banner_blue", ox: -16, oy: 12, sc: 1.05 },
+    { col: 21, row: 7, kind: "banner_blue", ox: -16, oy: -12, sc: 1.05 },
+    { col: 4, row: 1, kind: "reeds", ox: -18, oy: 18, sc: 0.98 },
+    { col: 6, row: 2, kind: "reeds", ox: 10, oy: -20, sc: 0.85 },
+    { col: 7, row: 1, kind: "reeds", ox: 18, oy: 18, sc: 0.94 },
+    { col: 13, row: 1, kind: "reeds", ox: -18, oy: 18, sc: 0.98 },
+    { col: 15, row: 2, kind: "reeds", ox: -6, oy: -20, sc: 0.86 },
+    { col: 16, row: 1, kind: "reeds", ox: 18, oy: 18, sc: 0.9 },
+    { col: 8, row: 10, kind: "reeds", ox: -18, oy: -16, sc: 0.95 },
+    { col: 10, row: 9, kind: "reeds", ox: 4, oy: 20, sc: 0.86 },
+    { col: 12, row: 10, kind: "reeds", ox: 18, oy: -16, sc: 0.98 },
+    { col: 5, row: 2, kind: "log", ox: -2, oy: -18, sc: 0.88 },
+    { col: 17, row: 10, kind: "stump", ox: 8, oy: 14, sc: 0.82 },
+    { col: 9, row: 1, kind: "oak", ox: -6, oy: -15, sc: 0.78 }
   ];
-  for (const s of rimSpots) {
+  for (const s of extraProps) {
     props.push({
-      id: propId++,
+      id: nextId(),
       kind: s.kind,
       col: s.col,
       row: s.row,
@@ -559,14 +612,187 @@ function createValleyMap() {
       scale: s.sc ?? 1
     });
   }
-  return {
-    cols,
-    rows,
-    tiles,
-    spawn,
-    base,
-    props
-  };
+  return { id: "valley", cols, rows, tiles, spawn, base, props };
+}
+function createTwinPillarsMap() {
+  const cols = GRID_COLS;
+  const rows = GRID_ROWS;
+  const tiles = Array.from(
+    { length: rows },
+    () => Array.from({ length: cols }, () => 0 /* Grass */)
+  );
+  for (let c = 0; c < cols; c++) {
+    tiles[0][c] = 2 /* Water */;
+    tiles[rows - 1][c] = 2 /* Water */;
+    if (c >= 9 && c <= 12) {
+      tiles[1][c] = 2 /* Water */;
+      tiles[rows - 2][c] = 2 /* Water */;
+    }
+  }
+  const rockCells = [
+    { col: 7, row: 3 },
+    { col: 7, row: 8 },
+    { col: 14, row: 3 },
+    { col: 14, row: 8 },
+    { col: 10, row: 5 },
+    { col: 11, row: 6 }
+  ];
+  for (const r of rockCells) {
+    tiles[r.row][r.col] = 3 /* Rock */;
+  }
+  const spawn = { col: 1, row: 6 };
+  const base = { col: 20, row: 5 };
+  tiles[spawn.row][0] = 1 /* Path */;
+  tiles[spawn.row][spawn.col] = 4 /* Spawn */;
+  tiles[spawn.row][2] = 1 /* Path */;
+  tiles[base.row][base.col] = 5 /* Base */;
+  tiles[base.row][cols - 1] = 1 /* Path */;
+  tiles[base.row][19] = 1 /* Path */;
+  const rng = createRng(88421);
+  const props = [];
+  let propId = 1;
+  const nextId = () => propId++;
+  for (const r of rockCells) {
+    props.push({
+      id: nextId(),
+      kind: "pillar",
+      col: r.col,
+      row: r.row,
+      offsetX: 0,
+      offsetY: 0,
+      rotation: 0,
+      scale: r.col === 10 || r.col === 11 ? 1.06 : 0.98
+    });
+  }
+  addBaseRimProps(props, nextId, rng, "twin_pillars");
+  const extraProps = [
+    { col: 1, row: 5, kind: "brazier", ox: 18, oy: 12, sc: 1 },
+    { col: 1, row: 7, kind: "brazier", ox: 18, oy: -12, sc: 1 },
+    { col: 0, row: 5, kind: "banner_red", ox: 18, oy: 14, sc: 1.04 },
+    { col: 0, row: 7, kind: "banner_red", ox: 18, oy: -14, sc: 1.04 },
+    { col: 20, row: 4, kind: "brazier", ox: -22, oy: 14, sc: 1 },
+    { col: 20, row: 6, kind: "brazier", ox: -22, oy: -14, sc: 1 },
+    { col: 21, row: 4, kind: "banner_blue", ox: -16, oy: 12, sc: 1.06 },
+    { col: 21, row: 6, kind: "banner_blue", ox: -16, oy: -12, sc: 1.06 },
+    { col: 9, row: 1, kind: "reeds", ox: -16, oy: 18, sc: 0.92 },
+    { col: 12, row: 1, kind: "reeds", ox: 16, oy: 18, sc: 0.94 },
+    { col: 9, row: 10, kind: "reeds", ox: -16, oy: -16, sc: 0.92 },
+    { col: 12, row: 10, kind: "reeds", ox: 16, oy: -16, sc: 0.94 },
+    { col: 6, row: 1, kind: "cypress", ox: 8, oy: -14, sc: 0.98 },
+    { col: 15, row: 1, kind: "cypress", ox: -8, oy: -14, sc: 0.98 },
+    { col: 5, row: 10, kind: "cypress", ox: 4, oy: 16, sc: 0.95 },
+    { col: 17, row: 10, kind: "cypress", ox: -4, oy: 16, sc: 0.95 },
+    { col: 8, row: 1, kind: "brazier", ox: -18, oy: -4, sc: 0.85 },
+    { col: 13, row: 10, kind: "brazier", ox: 18, oy: 6, sc: 0.85 }
+  ];
+  for (const s of extraProps) {
+    props.push({
+      id: nextId(),
+      kind: s.kind,
+      col: s.col,
+      row: s.row,
+      offsetX: s.ox ?? 0,
+      offsetY: s.oy ?? 0,
+      rotation: rng() * Math.PI * 2,
+      scale: s.sc ?? 1
+    });
+  }
+  return { id: "twin_pillars", cols, rows, tiles, spawn, base, props };
+}
+function createCanyonMap() {
+  const cols = GRID_COLS;
+  const rows = GRID_ROWS;
+  const tiles = Array.from(
+    { length: rows },
+    () => Array.from({ length: cols }, () => 0 /* Grass */)
+  );
+  for (let c = 0; c < cols; c++) {
+    tiles[0][c] = 2 /* Water */;
+    tiles[rows - 1][c] = 2 /* Water */;
+  }
+  for (let c = 9; c <= 12; c++) {
+    tiles[4][c] = 2 /* Water */;
+    tiles[5][c] = 2 /* Water */;
+    tiles[6][c] = 2 /* Water */;
+    tiles[7][c] = 2 /* Water */;
+  }
+  const rockCells = [
+    { col: 5, row: 2 },
+    { col: 5, row: 9 },
+    { col: 16, row: 2 },
+    { col: 16, row: 9 }
+  ];
+  for (const r of rockCells) {
+    tiles[r.row][r.col] = 3 /* Rock */;
+  }
+  const spawn = { col: 1, row: 5 };
+  const base = { col: 20, row: 5 };
+  tiles[spawn.row][0] = 1 /* Path */;
+  tiles[spawn.row][spawn.col] = 4 /* Spawn */;
+  tiles[spawn.row][2] = 1 /* Path */;
+  tiles[base.row][base.col] = 5 /* Base */;
+  tiles[base.row][cols - 1] = 1 /* Path */;
+  tiles[base.row][19] = 1 /* Path */;
+  const rng = createRng(19307);
+  const props = [];
+  let propId = 1;
+  const nextId = () => propId++;
+  for (const r of rockCells) {
+    props.push({
+      id: nextId(),
+      kind: "canyon_rock",
+      col: r.col,
+      row: r.row,
+      offsetX: 0,
+      offsetY: 0,
+      rotation: rng() * Math.PI * 2,
+      scale: 1.04
+    });
+  }
+  addBaseRimProps(props, nextId, rng, "canyon");
+  const extraProps = [
+    { col: 1, row: 4, kind: "brazier", ox: 18, oy: 12, sc: 1 },
+    { col: 1, row: 6, kind: "brazier", ox: 18, oy: -12, sc: 1 },
+    { col: 0, row: 4, kind: "banner_red", ox: 18, oy: 14, sc: 1.02 },
+    { col: 0, row: 6, kind: "banner_red", ox: 18, oy: -14, sc: 1.02 },
+    { col: 20, row: 4, kind: "brazier", ox: -22, oy: 14, sc: 1 },
+    { col: 20, row: 6, kind: "brazier", ox: -22, oy: -14, sc: 1 },
+    { col: 21, row: 4, kind: "banner_blue", ox: -16, oy: 12, sc: 1.05 },
+    { col: 21, row: 6, kind: "banner_blue", ox: -16, oy: -12, sc: 1.05 },
+    // Lush reeds & lantern beacons hugging the central gorge basin edges (never blocking buildable cells)
+    { col: 9, row: 4, kind: "reeds", ox: -14, oy: -16, sc: 1 },
+    { col: 10, row: 4, kind: "reeds", ox: 4, oy: -18, sc: 0.92 },
+    { col: 12, row: 4, kind: "reeds", ox: 16, oy: -14, sc: 0.96 },
+    { col: 9, row: 7, kind: "reeds", ox: -14, oy: 16, sc: 0.98 },
+    { col: 11, row: 7, kind: "reeds", ox: -2, oy: 18, sc: 0.92 },
+    { col: 12, row: 7, kind: "reeds", ox: 16, oy: 16, sc: 1 },
+    { col: 9, row: 5, kind: "reeds", ox: -20, oy: 8, sc: 0.88 },
+    { col: 12, row: 6, kind: "reeds", ox: 20, oy: -8, sc: 0.9 },
+    // Scenic gorge moss logs & border spruce accents
+    { col: 4, row: 1, kind: "pineSpruce", ox: 4, oy: -16, sc: 0.88 },
+    { col: 7, row: 1, kind: "log", ox: -8, oy: -14, sc: 0.9 },
+    { col: 15, row: 1, kind: "pineSpruce", ox: 6, oy: -16, sc: 0.88 },
+    { col: 11, row: 10, kind: "log", ox: -4, oy: 18, sc: 0.92 },
+    { col: 8, row: 10, kind: "pineSpruce", ox: -2, oy: 18, sc: 0.86 }
+  ];
+  for (const s of extraProps) {
+    props.push({
+      id: nextId(),
+      kind: s.kind,
+      col: s.col,
+      row: s.row,
+      offsetX: s.ox ?? 0,
+      offsetY: s.oy ?? 0,
+      rotation: rng() * Math.PI * 2,
+      scale: s.sc ?? 1
+    });
+  }
+  return { id: "canyon", cols, rows, tiles, spawn, base, props };
+}
+function createMapById(mapId) {
+  if (mapId === "twin_pillars") return createTwinPillarsMap();
+  if (mapId === "canyon") return createCanyonMap();
+  return createValleyMap();
 }
 
 // src/world/pathfinding.ts
@@ -740,19 +966,23 @@ var DISCONNECT_GRACE_MS = 3e4;
 var EMPTY_ROOM_TTL_MS = 12e4;
 var RoomInstance = class {
   constructor(code) {
+    this.mapId = "valley";
     this.phase = "lobby";
     this.countdown = 0;
     this.defender = null;
     this.attacker = null;
+    this.spectators = /* @__PURE__ */ new Set();
     this.winner = null;
     this.winReason = null;
     this.matchNumber = 1;
     this.defenderWins = 0;
     this.attackerWins = 0;
+    this.defenderRematchVote = null;
+    this.attackerRematchVote = null;
     this.createdAt = Date.now();
     this.lastActivityAt = Date.now();
     // Authoritative match state
-    this.map = createValleyMap();
+    this.map = createMapById("valley");
     this.tick = 0;
     this.elapsed = 0;
     this.siegePhase = 1;
@@ -810,38 +1040,93 @@ var RoomInstance = class {
     } : null;
     return {
       code: this.code,
+      mapId: this.mapId,
       phase: this.phase,
       countdown: Math.max(0, this.countdown),
       defender: mapSeat(this.defender),
       attacker: mapSeat(this.attacker),
+      spectatorCount: this.spectators.size,
       winner: this.winner,
       winReason: this.winReason,
       matchNumber: this.matchNumber,
       defenderWins: this.defenderWins,
-      attackerWins: this.attackerWins
+      attackerWins: this.attackerWins,
+      defenderRematchVote: this.defenderRematchVote,
+      attackerRematchVote: this.attackerRematchVote
     };
   }
   toOpenListing() {
-    if (!this.isOpenForQuickMatch()) return null;
     const host = this.defender ?? this.attacker;
     if (!host || !host.ws) return null;
+    const isJoinable = this.isOpenForQuickMatch();
+    const isWatchable = this.phase === "playing" || this.phase === "countdown";
+    if (!isJoinable && !isWatchable) return null;
+    const playerNames = [];
+    if (this.defender) playerNames.push(this.defender.name);
+    if (this.attacker) playerNames.push(this.attacker.name);
     return {
       code: this.code,
+      mapId: this.mapId,
+      phase: this.phase,
       hostName: host.name,
-      openRole: this.defender ? "attacker" : "defender",
+      playerNames,
+      openRole: isJoinable ? this.defender ? "attacker" : "defender" : null,
+      spectatorCount: this.spectators.size,
       createdAt: this.createdAt
     };
   }
-  sendTo(seat, msg) {
-    if (!seat?.ws || seat.ws.readyState !== 1) return;
+  setMap(mapId) {
+    if (this.phase !== "lobby") return;
+    if (this.mapId === mapId) return;
+    this.mapId = mapId;
+    this.resetMatchWorld();
+    this.lastActivityAt = Date.now();
+    this.broadcastRoom();
+  }
+  addSpectator(ws) {
+    this.spectators.add(ws);
+    this.lastActivityAt = Date.now();
+    this.broadcastRoom();
+  }
+  removeSpectator(ws) {
+    const removed = this.spectators.delete(ws);
+    if (removed) {
+      this.broadcastRoom();
+    }
+    return removed;
+  }
+  sendToSocket(ws, msg) {
+    if (!ws || ws.readyState !== 1) return;
     try {
-      seat.ws.send(JSON.stringify(msg));
+      ws.send(JSON.stringify(msg));
     } catch {
     }
   }
+  sendTo(seat, msg) {
+    this.sendToSocket(seat?.ws ?? null, msg);
+  }
   broadcast(msg) {
-    this.sendTo(this.defender, msg);
-    this.sendTo(this.attacker, msg);
+    const payload = JSON.stringify(msg);
+    if (this.defender?.ws && this.defender.ws.readyState === 1) {
+      try {
+        this.defender.ws.send(payload);
+      } catch {
+      }
+    }
+    if (this.attacker?.ws && this.attacker.ws.readyState === 1) {
+      try {
+        this.attacker.ws.send(payload);
+      } catch {
+      }
+    }
+    for (const spec of this.spectators) {
+      if (spec.readyState === 1) {
+        try {
+          spec.send(payload);
+        } catch {
+        }
+      }
+    }
   }
   broadcastRoom() {
     this.broadcast({ type: "room_update", room: this.toSummary() });
@@ -903,10 +1188,31 @@ var RoomInstance = class {
     }
     this.broadcastRoom();
   }
+  voteRematch(role, swapSides) {
+    if (this.phase !== "ended") return;
+    if (!this.defender?.ws || !this.attacker?.ws) {
+      this.phase = "lobby";
+      this.defenderRematchVote = null;
+      this.attackerRematchVote = null;
+      this.broadcastRoom();
+      return;
+    }
+    if (role === "defender") this.defenderRematchVote = { swapSides };
+    else this.attackerRematchVote = { swapSides };
+    this.lastActivityAt = Date.now();
+    const check = shouldStartMutualRematch(this.defenderRematchVote, this.attackerRematchVote);
+    if (!check.start) {
+      this.broadcastRoom();
+      return;
+    }
+    this.startRematch(check.swapSides);
+  }
   startRematch(swapSides) {
     if (this.phase !== "ended") return;
     if (!this.defender?.ws || !this.attacker?.ws) {
       this.phase = "lobby";
+      this.defenderRematchVote = null;
+      this.attackerRematchVote = null;
       this.broadcastRoom();
       return;
     }
@@ -922,6 +1228,8 @@ var RoomInstance = class {
     this.defenderWins = swapped.defenderWins;
     this.attackerWins = swapped.attackerWins;
     this.matchNumber += 1;
+    this.defenderRematchVote = null;
+    this.attackerRematchVote = null;
     this.defender.ready = true;
     this.attacker.ready = true;
     this.winner = null;
@@ -991,7 +1299,7 @@ var RoomInstance = class {
     return false;
   }
   resetMatchWorld() {
-    this.map = createValleyMap();
+    this.map = createMapById(this.mapId);
     this.tick = 0;
     this.elapsed = 0;
     this.siegePhase = 1;
@@ -1052,6 +1360,8 @@ var RoomInstance = class {
     this.phase = "ended";
     this.winner = winner;
     this.winReason = reason;
+    this.defenderRematchVote = null;
+    this.attackerRematchVote = null;
     if (winner === "defender") this.defenderWins += 1;
     else this.attackerWins += 1;
     if (this.defender) this.defender.ready = false;
@@ -1656,6 +1966,7 @@ var RoomManager = class {
     this.bindings.delete(ws);
     const room = this.rooms.get(binding.roomCode);
     if (!room) return;
+    if (room.removeSpectator(ws)) return;
     const seat = room.findSeatByToken(binding.token);
     if (seat && seat.ws === ws) {
       room.handleDisconnect(seat);
@@ -1667,6 +1978,7 @@ var RoomManager = class {
     this.bindings.delete(ws);
     const room = this.rooms.get(binding.roomCode);
     if (!room) return;
+    if (room.removeSpectator(ws)) return;
     const seat = room.findSeatByToken(binding.token);
     if (seat && seat.ws === ws) {
       if (explicitLeave) room.handleLeave(seat);
@@ -1705,6 +2017,9 @@ var RoomManager = class {
       this.detachSocket(ws, true);
       const code = this.generateUniqueCode();
       const room2 = new RoomInstance(code);
+      if (isValidMapId(msg.mapId)) {
+        room2.setMap(msg.mapId);
+      }
       this.rooms.set(code, room2);
       const seat2 = room2.assignSeat(ws, msg.name ?? "", msg.preferredRole ?? "any");
       this.bindings.set(ws, { roomCode: code, role: seat2.role, token: seat2.token });
@@ -1730,6 +2045,9 @@ var RoomManager = class {
       if (!target) {
         const code = this.generateUniqueCode();
         target = new RoomInstance(code);
+        if (isValidMapId(msg.mapId)) {
+          target.setMap(msg.mapId);
+        }
         this.rooms.set(code, target);
       }
       const seat2 = target.assignSeat(ws, msg.name ?? "", pref);
@@ -1784,6 +2102,26 @@ var RoomManager = class {
       room2.broadcastRoom();
       return;
     }
+    if (msg.type === "spectate_room") {
+      const code = sanitizeRoomCode(msg.code ?? "");
+      const room2 = this.rooms.get(code);
+      if (!room2) {
+        ws.send(JSON.stringify({ type: "action_error", message: `Room ${code || "?"} not found` }));
+        return;
+      }
+      this.detachSocket(ws, true);
+      const specToken = `spec_${crypto.randomBytes(6).toString("hex")}`;
+      this.bindings.set(ws, { roomCode: code, role: "defender", token: specToken });
+      room2.addSpectator(ws);
+      room2.sendToSocket(ws, {
+        type: "joined",
+        room: room2.toSummary(),
+        role: "spectator",
+        token: specToken,
+        snapshot: room2.phase === "playing" || room2.phase === "ended" ? room2.buildSnapshot() : void 0
+      });
+      return;
+    }
     if (msg.type === "leave_room") {
       this.detachSocket(ws, true);
       return;
@@ -1794,6 +2132,12 @@ var RoomManager = class {
     if (!room) return;
     const seat = room.findSeatByToken(binding.token);
     if (!seat) return;
+    if (msg.type === "set_map") {
+      if (isValidMapId(msg.mapId)) {
+        room.setMap(msg.mapId);
+      }
+      return;
+    }
     if (msg.type === "swap_role") {
       room.swapRole(seat.role);
       const updated = room.findSeatByToken(binding.token);
@@ -1819,7 +2163,7 @@ var RoomManager = class {
       return;
     }
     if (msg.type === "rematch") {
-      room.startRematch(Boolean(msg.swapSides));
+      room.voteRematch(seat.role, Boolean(msg.swapSides));
       return;
     }
     room.handleAction(seat, msg);

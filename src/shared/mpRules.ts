@@ -250,19 +250,19 @@ export const ARENA_MAPS: Record<MapId, ArenaMapDef> = {
     id: 'valley',
     name: 'Alpine Valley',
     shortName: 'Valley',
-    tagline: 'Open meadow · 3 stone anchors',
+    tagline: 'Emerald meadow · banners, logs & 3 limestone anchors',
   },
   twin_pillars: {
     id: 'twin_pillars',
     name: 'Twin Bastions',
     shortName: 'Bastions',
-    tagline: 'Highland plateau · dual pillars',
+    tagline: 'Autumn plateau · sandstone ruins & sunlit compass plaza',
   },
   canyon: {
     id: 'canyon',
     name: 'River Gorge',
     shortName: 'Gorge',
-    tagline: 'Split island · twin choke lanes',
+    tagline: 'Spruce gorge · slate crags, mist basin & twin lanes',
   },
 };
 

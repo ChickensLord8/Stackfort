@@ -44,7 +44,24 @@ export interface GridCoord {
 
 export interface SceneryProp {
   id: number;
-  kind: 'pineA' | 'pineB' | 'oak' | 'boulder' | 'lantern' | 'reeds' | 'stump';
+  kind:
+    | 'pineA'
+    | 'pineB'
+    | 'pineSpruce'
+    | 'oak'
+    | 'autumn_tree'
+    | 'cypress'
+    | 'boulder'
+    | 'pillar'
+    | 'canyon_rock'
+    | 'lantern'
+    | 'brazier'
+    | 'banner_blue'
+    | 'banner_red'
+    | 'reeds'
+    | 'shrub'
+    | 'log'
+    | 'stump';
   col: number;
   row: number;
   offsetX: number;

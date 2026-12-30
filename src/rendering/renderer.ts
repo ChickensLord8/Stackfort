@@ -110,6 +110,7 @@ export class GameRenderer {
   private terrainReady = false;
   private drawQueue: DrawItem[] = [];
   private lilyPads: LilyPad[] = [];
+  private foamPts: Array<{ x: number; y: number; r: number; phase: number }> = [];
 
   constructor() {
     this.stacks = new SpriteStackRenderer();
@@ -144,9 +145,9 @@ export class GameRenderer {
 
     let scale = Math.min(availW / WORLD_WIDTH, availH / WORLD_HEIGHT);
     if (phase === GamePhase.Title) {
-      // Closer cinematic diorama framing with gentle drift across the sunlit valley
+      // Closer cinematic diorama framing while keeping portal and keep cleanly visible
       const coverScale = Math.max(cssWidth / WORLD_WIDTH, cssHeight / WORLD_HEIGHT);
-      scale = Math.min(coverScale * 1.04, Math.max(scale * 1.12, coverScale * 0.96));
+      scale = Math.min(coverScale * 0.99, Math.max(scale * 1.06, coverScale * 0.94));
     }
 
     const driftX = phase === GamePhase.Title ? Math.sin(time * 0.22) * 24 : 0;
@@ -230,20 +231,42 @@ export class GameRenderer {
           const cliffShadow = wfNorth < 0.48 && wf > 0.48 ? clamp((0.52 - wfNorth) * 1.8, 0, 1) * 0.34 : 0;
 
           if (cliffShadow > 0.02) {
-            sd[idx] = 10;
-            sd[idx + 1] = 28;
-            sd[idx + 2] = 38;
+            sd[idx] = map.id === 'canyon' ? 6 : 10;
+            sd[idx + 1] = map.id === 'canyon' ? 20 : 28;
+            sd[idx + 2] = map.id === 'canyon' ? 30 : 38;
             sd[idx + 3] = Math.round(cliffShadow * 255);
           } else if (shoreGlow > 0.04) {
             // Turquoise shallow shelf glowing over river sand + crisp organic white foam hug along bank curve
             const foamHug = wf > 0.495 && wf < 0.565 ? Math.exp(-Math.pow((wf - 0.53) / 0.024, 2)) : 0;
-            const sr = lerpChannel(56, 118, shoreGlow);
-            const sg = lerpChannel(158, 206, shoreGlow);
-            const sb = lerpChannel(176, 198, shoreGlow);
-            sd[idx] = lerpChannel(sr, 234, foamHug * 0.85);
+            const sr =
+              map.id === 'twin_pillars'
+                ? lerpChannel(72, 148, shoreGlow)
+                : map.id === 'canyon'
+                  ? lerpChannel(32, 92, shoreGlow)
+                  : lerpChannel(56, 118, shoreGlow);
+            const sg =
+              map.id === 'twin_pillars'
+                ? lerpChannel(152, 198, shoreGlow)
+                : map.id === 'canyon'
+                  ? lerpChannel(138, 190, shoreGlow)
+                  : lerpChannel(158, 206, shoreGlow);
+            const sb =
+              map.id === 'twin_pillars'
+                ? lerpChannel(158, 174, shoreGlow)
+                : map.id === 'canyon'
+                  ? lerpChannel(166, 198, shoreGlow)
+                  : lerpChannel(176, 198, shoreGlow);
+            sd[idx] = lerpChannel(sr, 238, foamHug * 0.85);
             sd[idx + 1] = lerpChannel(sg, 250, foamHug * 0.85);
             sd[idx + 2] = lerpChannel(sb, 255, foamHug * 0.85);
-            sd[idx + 3] = Math.round(clamp(shoreGlow * 135 + foamHug * 145, 0, 255));
+            sd[idx + 3] = Math.round(clamp(shoreGlow * 145 + foamHug * 150, 0, 255));
+          } else if (map.id === 'canyon' && wf > 0.72) {
+            // Deep emerald-sapphire abyss core inside the central gorge pond
+            const deepT = clamp((wf - 0.72) / 0.25, 0, 1);
+            sd[idx] = 6;
+            sd[idx + 1] = 36;
+            sd[idx + 2] = 56;
+            sd[idx + 3] = Math.round(deepT * 115);
           }
         }
 
@@ -297,29 +320,29 @@ export class GameRenderer {
           const isSouthFacingCliff = wfSouth > wf + 0.08;
           const bankT = clamp((wf - 0.30) / 0.19, 0, 1);
           if (isSouthFacingCliff) {
-            // Layered earth cliff: grassy lip -> warm sand -> terracotta loam -> dark wet rock undercut
-            let cr = 180;
-            let cg = 152;
-            let cb = 104;
+            // Layered earth/rock cliff: biome-tailored strata & dark wet undercut
+            let cr = map.id === 'twin_pillars' ? 196 : map.id === 'canyon' ? 104 : 180;
+            let cg = map.id === 'twin_pillars' ? 148 : map.id === 'canyon' ? 116 : 152;
+            let cb = map.id === 'twin_pillars' ? 92 : map.id === 'canyon' ? 120 : 104;
             if (wf > 0.43) {
-              cr = 92;
-              cg = 71;
-              cb = 49;
+              cr = map.id === 'twin_pillars' ? 110 : map.id === 'canyon' ? 44 : 92;
+              cg = map.id === 'twin_pillars' ? 72 : map.id === 'canyon' ? 56 : 71;
+              cb = map.id === 'twin_pillars' ? 42 : map.id === 'canyon' ? 62 : 49;
             } else if (wf > 0.37) {
-              cr = 138;
-              cg = 108;
-              cb = 73;
+              cr = map.id === 'twin_pillars' ? 156 : map.id === 'canyon' ? 72 : 138;
+              cg = map.id === 'twin_pillars' ? 106 : map.id === 'canyon' ? 86 : 108;
+              cb = map.id === 'twin_pillars' ? 60 : map.id === 'canyon' ? 92 : 73;
             }
-            const strata = (smoothNoise(x * 0.16, y * 0.65) - 0.5) * 24;
+            const strata = (smoothNoise(x * 0.16, y * 0.65) - 0.5) * 26;
             const blend = clamp(bankT * 1.25, 0, 1);
             r = lerp(r, cr + strata, blend);
             g = lerp(g, cg + strata * 0.8, blend);
             b = lerp(b, cb + strata * 0.6, blend);
           } else {
-            // Gentle sandy pebble shore rim
-            const sandR = 194 + (detail - 0.5) * 26;
-            const sandG = 169 + (detail - 0.5) * 22;
-            const sandB = 122 + (detail - 0.5) * 18;
+            // Gentle sandy/pebble shore rim
+            const sandR = (map.id === 'canyon' ? 150 : map.id === 'twin_pillars' ? 208 : 194) + (detail - 0.5) * 26;
+            const sandG = (map.id === 'canyon' ? 144 : map.id === 'twin_pillars' ? 174 : 169) + (detail - 0.5) * 22;
+            const sandB = (map.id === 'canyon' ? 128 : map.id === 'twin_pillars' ? 118 : 122) + (detail - 0.5) * 18;
             const blend = Math.pow(bankT, 1.35) * 0.88;
             r = lerp(r, sandR, blend);
             g = lerp(g, sandG, blend);
@@ -341,18 +364,29 @@ export class GameRenderer {
         const baseRoad = clamp(1 - (dBaseLine + roadNoise) / 40, 0, 1);
         const roadT = Math.max(spawnRoad, baseRoad);
 
-        // Subtle sunlit worn desire-path trail connecting spawn toward center & castle
-        const trailY = lerp(spawnY, baseY, clamp((x - spawnX) / (baseX - spawnX), 0, 1)) +
-          Math.sin(x * 0.011) * 18;
+        // Biome-tailored worn desire-path trail guiding the eye from spawn to keep
+        const normX = clamp((x - spawnX) / (baseX - spawnX), 0, 1);
         const inSpan = x > spawnX + 20 && x < baseX - 20;
-        const dTrail = inSpan ? Math.abs(y - trailY) : 999;
-        const trailT = clamp(1 - (dTrail + (detail - 0.5) * 18) / 28, 0, 1) * 0.34;
+        let dTrail = 999;
+        if (inSpan) {
+          if (map.id === 'canyon') {
+            // Split north & south crossing trails curving cleanly around the central river basin
+            const arch = Math.sin(normX * Math.PI);
+            const northY = lerp(spawnY, baseY, normX) - arch * 162;
+            const southY = lerp(spawnY, baseY, normX) + arch * 162;
+            dTrail = Math.min(Math.abs(y - northY), Math.abs(y - southY));
+          } else {
+            const trailY = lerp(spawnY, baseY, normX) + Math.sin(x * 0.011) * (map.id === 'twin_pillars' ? 12 : 18);
+            dTrail = Math.abs(y - trailY);
+          }
+        }
+        const trailT = clamp(1 - (dTrail + (detail - 0.5) * 18) / 29, 0, 1) * (map.id === 'canyon' ? 0.36 : 0.34);
 
         const dirtTotal = Math.max(roadT, trailT);
         if (dirtTotal > 0.02) {
-          const dr = 186 + (detail - 0.5) * 26 + (micro - 0.5) * 10;
-          const dg = 158 + (detail - 0.5) * 22 + (micro - 0.5) * 9;
-          const db = 114 + (detail - 0.5) * 18 + (micro - 0.5) * 8;
+          const dr = (map.id === 'twin_pillars' ? 198 : map.id === 'canyon' ? 148 : 186) + (detail - 0.5) * 26 + (micro - 0.5) * 10;
+          const dg = (map.id === 'twin_pillars' ? 166 : map.id === 'canyon' ? 132 : 158) + (detail - 0.5) * 22 + (micro - 0.5) * 9;
+          const db = (map.id === 'twin_pillars' ? 114 : map.id === 'canyon' ? 104 : 114) + (detail - 0.5) * 18 + (micro - 0.5) * 8;
           r = lerp(r, dr, dirtTotal * 0.92);
           g = lerp(g, dg, dirtTotal * 0.92);
           b = lerp(b, db, dirtTotal * 0.92);
@@ -411,6 +445,101 @@ export class GameRenderer {
     drawCobblePlaza(spawnX - 18, spawnY, 5, 3, 'dark');
     drawCobblePlaza(baseX - 12, baseY, 6, 4, 'warm');
 
+    // 2b. Biome signature ground centerpieces & inlaid stepping stones!
+    tCtx.save();
+    tCtx.globalCompositeOperation = 'source-atop';
+    if (map.id === 'twin_pillars') {
+      // Ancient sunken sandstone compass-ring mosaic between the central twin pillars
+      const mx = WORLD_WIDTH * 0.5;
+      const my = WORLD_HEIGHT * 0.5;
+      tCtx.strokeStyle = 'rgba(226, 200, 146, 0.42)';
+      tCtx.lineWidth = 10;
+      tCtx.beginPath();
+      tCtx.arc(mx, my, 88, 0, Math.PI * 2);
+      tCtx.stroke();
+      tCtx.strokeStyle = 'rgba(130, 96, 52, 0.32)';
+      tCtx.lineWidth = 2;
+      tCtx.beginPath();
+      tCtx.arc(mx, my, 93, 0, Math.PI * 2);
+      tCtx.arc(mx, my, 83, 0, Math.PI * 2);
+      tCtx.stroke();
+      // Compass cardinal inlay spokes
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        tCtx.strokeStyle = i % 2 === 0 ? 'rgba(218, 174, 82, 0.38)' : 'rgba(164, 134, 88, 0.25)';
+        tCtx.lineWidth = i % 2 === 0 ? 3.5 : 2;
+        tCtx.beginPath();
+        tCtx.moveTo(mx + Math.cos(a) * 34, my + Math.sin(a) * 34);
+        tCtx.lineTo(mx + Math.cos(a) * 84, my + Math.sin(a) * 84);
+        tCtx.stroke();
+      }
+      // Subtle warm inlaid flagstones around outer pillar bases
+      for (let i = 0; i < 16; i++) {
+        const a = (i * Math.PI * 2) / 16 + 0.1;
+        const sx = mx + Math.cos(a) * 116;
+        const sy = my + Math.sin(a) * 116;
+        tCtx.fillStyle = i % 2 === 0 ? 'rgba(210, 184, 132, 0.38)' : 'rgba(182, 152, 102, 0.32)';
+        tCtx.beginPath();
+        tCtx.roundRect(sx - 9, sy - 6, 18, 12, 3);
+        tCtx.fill();
+      }
+      // Scattered fallen golden-amber birch leaves along the plateau edges
+      for (let i = 0; i < 120; i++) {
+        const lx = hash2D(i * 11, 211) * WORLD_WIDTH;
+        const ly = hash2D(i * 17, 251) * WORLD_HEIGHT;
+        if (this.sampleWaterField(map, lx, ly) > 0.25) continue;
+        const cPick = hash2D(i, 313);
+        tCtx.fillStyle = cPick < 0.45 ? 'rgba(234, 179, 8, 0.56)' : cPick < 0.8 ? 'rgba(234, 114, 24, 0.52)' : 'rgba(185, 62, 28, 0.48)';
+        tCtx.save();
+        tCtx.translate(lx, ly);
+        tCtx.rotate(hash2D(i, 353) * Math.PI);
+        tCtx.beginPath();
+        tCtx.ellipse(0, 0, 3.2, 1.8, 0, 0, Math.PI * 2);
+        tCtx.fill();
+        tCtx.restore();
+      }
+    } else if (map.id === 'canyon') {
+      // Stepping stones guiding eyes cleanly along the north & south gorge crossings
+      const drawSteppingArc = (sign: number) => {
+        for (let i = 1; i <= 14; i++) {
+          const t = i / 15;
+          const sx = lerp(spawnX + 68, baseX - 68, t);
+          const sy = lerp(spawnY, baseY, t) + sign * Math.sin(t * Math.PI) * 162 + (hash2D(i, 91 + sign) - 0.5) * 6;
+          if (this.sampleWaterField(map, sx, sy) > 0.24) continue;
+          tCtx.fillStyle = 'rgba(34, 46, 52, 0.34)';
+          tCtx.beginPath();
+          tCtx.ellipse(sx + 1, sy + 1.5, 9, 6.5, hash2D(i, 17) * 0.6, 0, Math.PI * 2);
+          tCtx.fill();
+          tCtx.fillStyle = i % 2 === 0 ? 'rgba(128, 144, 146, 0.52)' : 'rgba(104, 120, 124, 0.48)';
+          tCtx.beginPath();
+          tCtx.ellipse(sx, sy, 8.2, 5.8, hash2D(i, 17) * 0.6, 0, Math.PI * 2);
+          tCtx.fill();
+          tCtx.fillStyle = 'rgba(218, 240, 238, 0.2)';
+          tCtx.beginPath();
+          tCtx.ellipse(sx - 2, sy - 1.5, 4, 2.2, 0, 0, Math.PI * 2);
+          tCtx.fill();
+        }
+      };
+      drawSteppingArc(-1);
+      drawSteppingArc(1);
+    } else {
+      // Alpine Valley: subtle winding stepping-stone trail & soft clover rings
+      for (let i = 1; i <= 12; i++) {
+        const t = i / 13;
+        const sx = lerp(spawnX + 74, baseX - 78, t);
+        const sy = lerp(spawnY, baseY, t) + Math.sin(sx * 0.011) * 18 + (hash2D(i, 44) - 0.5) * 8;
+        tCtx.fillStyle = 'rgba(42, 48, 30, 0.26)';
+        tCtx.beginPath();
+        tCtx.ellipse(sx + 1, sy + 1.4, 7.5, 5.2, hash2D(i, 66), 0, Math.PI * 2);
+        tCtx.fill();
+        tCtx.fillStyle = i % 2 === 0 ? 'rgba(196, 182, 152, 0.46)' : 'rgba(176, 162, 134, 0.42)';
+        tCtx.beginPath();
+        tCtx.ellipse(sx, sy, 7, 4.8, hash2D(i, 66), 0, Math.PI * 2);
+        tCtx.fill();
+      }
+    }
+    tCtx.restore();
+
     // 3. Scattered wet river pebbles hugging curved shorelines
     for (let i = 0; i < 160; i++) {
       const px = hash2D(i * 3, 71) * WORLD_WIDTH;
@@ -443,13 +572,25 @@ export class GameRenderer {
     // 4. Soft dappled ground AO beneath natural rock outcrops, portal, castle & rim trees
     for (let i = 0; i < map.props.length; i++) {
       const p = map.props[i];
-      if (p.kind === 'reeds' || p.kind === 'lantern') continue;
+      if (p.kind === 'reeds' || p.kind === 'lantern' || p.kind === 'brazier' || p.kind === 'banner_blue' || p.kind === 'banner_red') continue;
       const pos = cellToWorld(p.col, p.row);
       const px = pos.x + p.offsetX + 5;
       const py = pos.y + p.offsetY + 6;
-      const rad = p.kind === 'boulder' ? 28 : p.kind === 'stump' ? 14 : 30 * p.scale;
+      const rad =
+        p.kind === 'boulder' || p.kind === 'pillar' || p.kind === 'canyon_rock'
+          ? 29
+          : p.kind === 'stump' || p.kind === 'shrub'
+            ? 16
+            : p.kind === 'log'
+              ? 20
+              : 30 * p.scale;
       const g = tCtx.createRadialGradient(px, py, 2, px, py, rad);
-      g.addColorStop(0, p.kind === 'boulder' ? 'rgba(24, 34, 18, 0.34)' : 'rgba(26, 44, 18, 0.24)');
+      g.addColorStop(
+        0,
+        p.kind === 'boulder' || p.kind === 'pillar' || p.kind === 'canyon_rock'
+          ? 'rgba(24, 34, 18, 0.36)'
+          : 'rgba(26, 44, 18, 0.25)',
+      );
       g.addColorStop(1, 'rgba(26, 44, 18, 0)');
       tCtx.save();
       tCtx.globalCompositeOperation = 'source-atop';
@@ -492,8 +633,8 @@ export class GameRenderer {
       }
     }
 
-    // Wildflower clusters (white daisies, golden buttercups, soft lavender clover)
-    for (let i = 0; i < 48; i++) {
+    // Wildflower clusters (biome-specific daisies, marigolds, alpine bluebells & clover)
+    for (let i = 0; i < 68; i++) {
       const fx = hash2D(i * 13, 501) * (WORLD_WIDTH - 60) + 30;
       const fy = hash2D(i * 17, 607) * (WORLD_HEIGHT - 60) + 30;
       const wf = this.sampleWaterField(map, fx, fy);
@@ -503,8 +644,33 @@ export class GameRenderer {
       const clusterCount = 2 + Math.floor(hash2D(i, 709) * 4);
       const palette = hash2D(i, 809);
       const petalColor =
-        palette < 0.45 ? '#fffdf0' : palette < 0.78 ? '#fde068' : '#e9d5ff';
-      const centerColor = palette < 0.45 ? '#f59e0b' : palette < 0.78 ? '#b45309' : '#facc15';
+        map.id === 'twin_pillars'
+          ? palette < 0.45
+            ? '#fde047'
+            : palette < 0.78
+              ? '#fb923c'
+              : '#fecaca'
+          : map.id === 'canyon'
+            ? palette < 0.45
+              ? '#e0f2fe'
+              : palette < 0.78
+                ? '#99f6e4'
+                : '#ddd6fe'
+            : palette < 0.45
+              ? '#fffdf0'
+              : palette < 0.78
+                ? '#fde068'
+                : '#e9d5ff';
+      const centerColor =
+        map.id === 'twin_pillars'
+          ? '#b45309'
+          : map.id === 'canyon'
+            ? '#0ea5e9'
+            : palette < 0.45
+              ? '#f59e0b'
+              : palette < 0.78
+                ? '#b45309'
+                : '#facc15';
 
       for (let k = 0; k < clusterCount; k++) {
         const ox = (hash2D(i * 3 + k, 907) - 0.5) * 20;
@@ -595,7 +761,25 @@ export class GameRenderer {
         });
       }
     }
-    this.lilyPads = pads.slice(0, 12);
+    this.lilyPads = pads.slice(0, 14);
+
+    // 8. Sample organic shoreline foam dots so animated surf hugs every cove & central gorge basin
+    const foam: Array<{ x: number; y: number; r: number; phase: number }> = [];
+    for (let y = 14; y < WORLD_HEIGHT - 14; y += 22) {
+      for (let x = 16; x < WORLD_WIDTH - 16; x += 24) {
+        const wf = this.sampleWaterField(map, x, y);
+        if (wf < 0.515 || wf > 0.61) continue;
+        const jx = (hash2D(x, y) - 0.5) * 10;
+        const jy = (hash2D(y, x) - 0.5) * 10;
+        foam.push({
+          x: x + jx,
+          y: y + jy,
+          r: 6 + hash2D(x + 7, y + 13) * 8,
+          phase: hash2D(x * 3, y * 5) * Math.PI * 2,
+        });
+      }
+    }
+    this.foamPts = foam;
 
     this.bakedMapId = map.id;
     this.terrainReady = true;
@@ -758,11 +942,19 @@ export class GameRenderer {
       const px = pos.x + p.offsetX;
       const py = pos.y + p.offsetY;
       this.drawQueue.push({
-        sortY: py + (p.kind === 'boulder' ? 2 : 0),
+        sortY: py + (p.kind === 'boulder' || p.kind === 'pillar' || p.kind === 'canyon_rock' ? 3 : 0),
         draw: () => {
           const isFoliage =
-            p.kind === 'pineA' || p.kind === 'pineB' || p.kind === 'oak' || p.kind === 'reeds';
-          const wind = isFoliage ? Math.sin(state.time * 1.6 + p.id * 0.9) * 0.025 : 0;
+            p.kind === 'pineA' ||
+            p.kind === 'pineB' ||
+            p.kind === 'pineSpruce' ||
+            p.kind === 'oak' ||
+            p.kind === 'autumn_tree' ||
+            p.kind === 'cypress' ||
+            p.kind === 'shrub' ||
+            p.kind === 'reeds';
+          const wind = isFoliage ? Math.sin(state.time * 1.6 + p.id * 0.9) * 0.028 : 0;
+          const isLandmark = p.kind === 'boulder' || p.kind === 'pillar' || p.kind === 'canyon_rock';
           const asset = this.stacks.get(p.kind);
           if (asset) {
             this.stacks.drawStack(ctx, asset, {
@@ -773,7 +965,7 @@ export class GameRenderer {
               squashX: 1 + wind,
               squashY: 1 - wind * 0.5,
               shadow: p.kind !== 'reeds',
-              shadowAlpha: p.kind === 'boulder' ? 0.34 : 0.25,
+              shadowAlpha: isLandmark ? 0.36 : 0.25,
             });
           }
           if (p.kind === 'lantern') {
@@ -781,8 +973,47 @@ export class GameRenderer {
             const pulse = 0.22 + Math.sin(state.time * 4 + p.id) * 0.05;
             ctx.fillStyle = `rgba(255, 200, 82, ${pulse})`;
             ctx.beginPath();
-            ctx.arc(px, py - 14, 16, 0, Math.PI * 2);
+            ctx.arc(px, py - 14, 17, 0, Math.PI * 2);
             ctx.fill();
+            ctx.restore();
+          } else if (p.kind === 'brazier') {
+            ctx.save();
+            const f1 = Math.sin(state.time * 7.5 + p.id * 1.3);
+            const f2 = Math.cos(state.time * 11.2 + p.id * 0.7);
+            const glowR = (20 + f1 * 2.8) * p.scale;
+            ctx.fillStyle = `rgba(251, 146, 60, ${0.24 + f1 * 0.06})`;
+            ctx.beginPath();
+            ctx.arc(px, py - 15 * p.scale, glowR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = `rgba(254, 240, 138, ${0.38 + f2 * 0.1})`;
+            ctx.beginPath();
+            ctx.arc(px + f2 * 1.2, py - 17 * p.scale, 6.2 * p.scale, 0, Math.PI * 2);
+            ctx.fill();
+            // Tiny rising dancing ember spark
+            const spPhase = (state.time * 1.4 + p.id * 0.37) % 1;
+            ctx.fillStyle = `rgba(254, 240, 138, ${(1 - spPhase) * 0.9})`;
+            ctx.beginPath();
+            ctx.arc(px + Math.sin(spPhase * 8 + p.id) * 4, py - (18 + spPhase * 16) * p.scale, 1.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          } else if (p.kind === 'banner_blue' || p.kind === 'banner_red') {
+            const isBlue = p.kind === 'banner_blue';
+            const topY = py - 24 * p.scale;
+            const wave1 = Math.sin(state.time * 5.2 + p.id) * 2.2;
+            const wave2 = Math.sin(state.time * 5.2 - 1.3 + p.id) * 3.8;
+            const dir = isBlue ? -1 : 1;
+            ctx.save();
+            ctx.fillStyle = isBlue ? '#2563eb' : '#b91c1c';
+            ctx.beginPath();
+            ctx.moveTo(px + dir * 1.2, topY);
+            ctx.quadraticCurveTo(px + dir * 8.5, topY + wave1, px + dir * 16, topY + 2.5 + wave2);
+            ctx.lineTo(px + dir * 12.5, topY + 6 + wave2 * 0.7);
+            ctx.lineTo(px + dir * 16, topY + 9.5 + wave2);
+            ctx.quadraticCurveTo(px + dir * 8.5, topY + 9.5 + wave1, px + dir * 1.2, topY + 9.5);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = isBlue ? '#fde047' : '#fb923c';
+            ctx.fillRect(px + (isBlue ? -9 : 3), topY + 3.6 + wave1 * 0.25, 6, 2.2);
             ctx.restore();
           }
         },
@@ -954,6 +1185,9 @@ export class GameRenderer {
       this.renderBuildBadge(ctx, state);
     }
 
+    // 17b. Subtle drifting biome atmosphere (pollen / autumn leaves / river mist wisps + gentle sun dapple)
+    this.renderBiomeAtmosphere(ctx, state.map, state.time);
+
     ctx.restore();
 
     // 18. Cached whisper-subtle edge vignette grounding the sunlit diorama
@@ -992,7 +1226,12 @@ export class GameRenderer {
     ctx.fillRect(WORLD_WIDTH - 8, botBankY, wingW + 8, 12);
 
     // Matching meadow earth skirt + sunlit grass surface (flat solid fills — zero per-frame gradient!)
-    ctx.fillStyle = '#5c4630';
+    ctx.fillStyle =
+      map.id === 'twin_pillars'
+        ? '#6c492a'
+        : map.id === 'canyon'
+          ? '#344046'
+          : '#5c4630';
     ctx.fillRect(-wingW, botBankY - 7, wingW + 6, 8);
     ctx.fillRect(WORLD_WIDTH - 6, botBankY - 7, wingW + 6, 8);
 
@@ -1005,8 +1244,13 @@ export class GameRenderer {
     ctx.fillRect(-wingW, topBankY, wingW + 4, midH - 6);
     ctx.fillRect(WORLD_WIDTH - 4, topBankY, wingW + 4, midH - 6);
 
-    // Soft sandy north shore rim on wings
-    ctx.fillStyle = '#b9a074';
+    // Soft sandy/slate north shore rim on wings
+    ctx.fillStyle =
+      map.id === 'twin_pillars'
+        ? '#caa66f'
+        : map.id === 'canyon'
+          ? '#828b88'
+          : '#b9a074';
     ctx.fillRect(-wingW, topBankY, wingW + 4, 8);
     ctx.fillRect(WORLD_WIDTH - 4, topBankY, wingW + 4, 8);
 
@@ -1058,17 +1302,110 @@ export class GameRenderer {
     }
   }
 
-  private renderWaterDetails(ctx: CanvasRenderingContext2D, _map: WorldMap, time: number): void {
-    // Organic gentle river ripple flecks that avoid boxy tile borders
+  private renderWaterDetails(ctx: CanvasRenderingContext2D, map: WorldMap, time: number): void {
     const flow = time * 24;
     ctx.save();
-    ctx.fillStyle = 'rgba(220, 247, 255, 0.28)';
-    for (let i = 0; i < 16; i++) {
+
+    // Organic shimmering shoreline surf wisps hugging every cove & River Gorge central basin
+    for (let i = 0; i < this.foamPts.length; i++) {
+      const f = this.foamPts[i];
+      const pulse = Math.sin(time * 1.85 + f.phase);
+      const driftX = Math.cos(time * 1.1 + f.phase * 1.3) * 2.4;
+      const w = f.r * 1.15 + pulse * 2.4;
+      const h = 2.0 + (pulse * 0.5 + 0.5) * 1.1;
+      const alpha = 0.09 + (pulse * 0.5 + 0.5) * 0.14;
+      ctx.fillStyle = `rgba(232, 250, 255, ${alpha})`;
+      ctx.beginPath();
+      ctx.roundRect(f.x + driftX - w * 0.5, f.y - h * 0.5, w, h, h * 0.5);
+      ctx.fill();
+    }
+
+    // Gentle sunlit river current streaks across north & south channels
+    ctx.fillStyle = map.id === 'twin_pillars' ? 'rgba(255, 244, 210, 0.24)' : 'rgba(220, 247, 255, 0.28)';
+    for (let i = 0; i < 18; i++) {
       const isNorth = i % 2 === 0;
       const baseY = isNorth ? 14 + (i * 11) % 66 : WORLD_HEIGHT - 80 + (i * 13) % 66;
       const w = 14 + (i % 4) * 8;
       const x = ((flow * (0.8 + (i % 3) * 0.2) + i * 137) % (WORLD_WIDTH + w * 2)) - w;
       ctx.fillRect(x, baseY + Math.sin(time * 1.8 + i) * 1.5, w, 1.8);
+    }
+
+    // Swirling current flecks around the River Gorge central basin
+    if (map.id === 'canyon') {
+      const cx = WORLD_WIDTH * 0.5;
+      const cy = WORLD_HEIGHT * 0.5;
+      ctx.fillStyle = 'rgba(204, 251, 241, 0.26)';
+      for (let i = 0; i < 8; i++) {
+        const a = time * 0.55 + (i * Math.PI * 2) / 8;
+        const rx = 56 + (i % 2) * 16;
+        const ry = 54 + ((i + 1) % 2) * 18;
+        ctx.beginPath();
+        ctx.ellipse(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, 7.5, 2.1, a + Math.PI * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  private renderBiomeAtmosphere(ctx: CanvasRenderingContext2D, map: WorldMap, time: number): void {
+    ctx.save();
+    // Subtle drifting sunlit cloud-dapple bands across the valley
+    const drift = (time * 18) % (WORLD_WIDTH + 480);
+    ctx.fillStyle = map.id === 'canyon' ? 'rgba(186, 230, 253, 0.045)' : 'rgba(255, 250, 214, 0.05)';
+    for (let i = 0; i < 3; i++) {
+      const cx = ((drift + i * 520) % (WORLD_WIDTH + 480)) - 240;
+      const cy = 180 + i * 160 + Math.sin(time * 0.25 + i * 2) * 20;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 170, 58, -0.18, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (map.id === 'twin_pillars') {
+      // Drifting golden autumn leaves tumbling gently on the highland breeze
+      for (let i = 0; i < 14; i++) {
+        const lx = ((time * (22 + (i % 4) * 5) + i * 131) % (WORLD_WIDTH + 40)) - 20;
+        const ly = ((i * 53 + Math.sin(time * 1.4 + i) * 18) % (WORLD_HEIGHT - 60)) + 30;
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate(time * 1.8 + i * 0.9);
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(250, 204, 21, 0.72)' : i % 3 === 1 ? 'rgba(249, 115, 22, 0.68)' : 'rgba(220, 38, 38, 0.56)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 3.6, 1.9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (map.id === 'canyon') {
+      // Soft silver mist wisps & glowing cool fireflies hovering near the central gorge pond
+      const cx = WORLD_WIDTH * 0.5;
+      const cy = WORLD_HEIGHT * 0.5;
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.08)';
+      for (let i = 0; i < 3; i++) {
+        const mx = cx + Math.sin(time * 0.4 + i * 2.1) * 65;
+        const my = cy + Math.cos(time * 0.35 + i * 1.7) * 55;
+        ctx.beginPath();
+        ctx.ellipse(mx, my, 58 + i * 10, 26, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (let i = 0; i < 10; i++) {
+        const fx = cx + Math.cos(time * 0.6 + i * 1.3) * (60 + (i % 3) * 42);
+        const fy = cy + Math.sin(time * 0.8 + i * 1.9) * (65 + (i % 2) * 38);
+        const alpha = 0.25 + (Math.sin(time * 3.4 + i * 2.2) * 0.5 + 0.5) * 0.65;
+        ctx.fillStyle = `rgba(153, 246, 228, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 2.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      // Alpine Valley: gentle sunlit golden pollen motes floating on the breeze
+      for (let i = 0; i < 12; i++) {
+        const px = ((time * (12 + (i % 3) * 4) + i * 149) % (WORLD_WIDTH + 20)) - 10;
+        const py = ((i * 59 + Math.sin(time * 1.1 + i * 1.7) * 14) % (WORLD_HEIGHT - 80)) + 40;
+        const alpha = 0.22 + (Math.sin(time * 2.5 + i) * 0.5 + 0.5) * 0.42;
+        ctx.fillStyle = `rgba(254, 243, 199, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(px, py, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.restore();
   }

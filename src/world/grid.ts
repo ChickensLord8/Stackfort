@@ -40,37 +40,61 @@ function createRng(seed: number): () => number {
   };
 }
 
-function addBaseRimProps(props: SceneryProp[], nextId: () => number, rng: () => number): void {
+function addBaseRimProps(
+  props: SceneryProp[],
+  nextId: () => number,
+  rng: () => number,
+  biome: MapId,
+): void {
+  const treeA: SceneryProp['kind'] =
+    biome === 'twin_pillars' ? 'autumn_tree' : biome === 'canyon' ? 'pineSpruce' : 'pineA';
+  const treeB: SceneryProp['kind'] =
+    biome === 'twin_pillars' ? 'cypress' : biome === 'canyon' ? 'pineB' : 'pineB';
+  const treeC: SceneryProp['kind'] =
+    biome === 'twin_pillars' ? 'autumn_tree' : biome === 'canyon' ? 'pineSpruce' : 'oak';
+
   const rimSpots: Array<{ col: number; row: number; kind: SceneryProp['kind']; ox?: number; oy?: number; sc?: number }> = [
-    { col: 0, row: 1, kind: 'pineA', ox: -4, oy: -4, sc: 1.05 },
-    { col: 1, row: 1, kind: 'pineB', ox: 6, oy: -10, sc: 0.92 },
-    { col: 2, row: 1, kind: 'oak', ox: 0, oy: -16, sc: 0.85 },
-    { col: 3, row: 1, kind: 'pineA', ox: -6, oy: -12, sc: 0.8 },
-    { col: 8, row: 1, kind: 'pineB', ox: 4, oy: -16, sc: 0.82 },
-    { col: 10, row: 1, kind: 'oak', ox: 0, oy: -18, sc: 0.86 },
-    { col: 12, row: 1, kind: 'pineA', ox: -2, oy: -16, sc: 0.8 },
-    { col: 17, row: 1, kind: 'pineB', ox: 8, oy: -14, sc: 0.84 },
-    { col: 19, row: 1, kind: 'pineA', ox: 2, oy: -14, sc: 0.9 },
-    { col: 20, row: 1, kind: 'oak', ox: 4, oy: -10, sc: 0.95 },
-    { col: 21, row: 1, kind: 'pineB', ox: 4, oy: -6, sc: 1.05 },
+    // North forest border
+    { col: 0, row: 1, kind: treeA, ox: -4, oy: -4, sc: 1.08 },
+    { col: 1, row: 1, kind: treeB, ox: 6, oy: -10, sc: 0.96 },
+    { col: 2, row: 1, kind: treeC, ox: 0, oy: -16, sc: 0.88 },
+    { col: 3, row: 1, kind: treeA, ox: -6, oy: -12, sc: 0.82 },
+    { col: 3, row: 1, kind: 'shrub', ox: 14, oy: -8, sc: 0.84 },
+    { col: 8, row: 1, kind: treeB, ox: 4, oy: -16, sc: 0.86 },
+    { col: 10, row: 1, kind: treeC, ox: 0, oy: -18, sc: 0.9 },
+    { col: 12, row: 1, kind: treeA, ox: -2, oy: -16, sc: 0.84 },
+    { col: 17, row: 1, kind: treeB, ox: 8, oy: -14, sc: 0.88 },
+    { col: 18, row: 1, kind: 'shrub', ox: -12, oy: -10, sc: 0.86 },
+    { col: 19, row: 1, kind: treeA, ox: 2, oy: -14, sc: 0.92 },
+    { col: 20, row: 1, kind: treeC, ox: 4, oy: -10, sc: 0.98 },
+    { col: 21, row: 1, kind: treeB, ox: 4, oy: -6, sc: 1.08 },
 
-    { col: 0, row: 2, kind: 'pineB', ox: -12, oy: -2, sc: 0.95 },
-    { col: 0, row: 3, kind: 'pineA', ox: -14, oy: 0, sc: 0.86 },
-    { col: 0, row: 7, kind: 'oak', ox: -12, oy: 4, sc: 0.9 },
-    { col: 0, row: 9, kind: 'pineA', ox: -10, oy: 4, sc: 0.96 },
-    { col: 0, row: 10, kind: 'pineB', ox: -4, oy: 8, sc: 1.05 },
+    // West & East border groves
+    { col: 0, row: 2, kind: treeB, ox: -12, oy: -2, sc: 0.98 },
+    { col: 0, row: 3, kind: treeA, ox: -14, oy: 0, sc: 0.88 },
+    { col: 0, row: 3, kind: 'shrub', ox: 6, oy: -8, sc: 0.82 },
+    { col: 0, row: 7, kind: treeC, ox: -12, oy: 4, sc: 0.92 },
+    { col: 0, row: 8, kind: 'shrub', ox: 4, oy: 6, sc: 0.8 },
+    { col: 0, row: 9, kind: treeA, ox: -10, oy: 4, sc: 0.98 },
+    { col: 0, row: 10, kind: treeB, ox: -4, oy: 8, sc: 1.08 },
 
-    { col: 21, row: 2, kind: 'pineA', ox: 12, oy: -2, sc: 0.96 },
-    { col: 21, row: 4, kind: 'pineB', ox: 14, oy: 2, sc: 0.88 },
-    { col: 21, row: 8, kind: 'oak', ox: 12, oy: 4, sc: 0.92 },
-    { col: 21, row: 10, kind: 'pineA', ox: 4, oy: 8, sc: 1.04 },
+    { col: 21, row: 2, kind: treeA, ox: 12, oy: -2, sc: 0.98 },
+    { col: 21, row: 3, kind: 'shrub', ox: -6, oy: 6, sc: 0.82 },
+    { col: 21, row: 4, kind: treeB, ox: 14, oy: 2, sc: 0.9 },
+    { col: 21, row: 8, kind: treeC, ox: 12, oy: 4, sc: 0.94 },
+    { col: 21, row: 9, kind: 'shrub', ox: -4, oy: 8, sc: 0.84 },
+    { col: 21, row: 10, kind: treeA, ox: 4, oy: 8, sc: 1.06 },
 
-    { col: 2, row: 10, kind: 'pineB', ox: -2, oy: 16, sc: 0.86 },
-    { col: 4, row: 10, kind: 'stump', ox: 2, oy: 18, sc: 0.9 },
-    { col: 6, row: 10, kind: 'oak', ox: 0, oy: 18, sc: 0.86 },
-    { col: 14, row: 10, kind: 'pineA', ox: -4, oy: 18, sc: 0.86 },
-    { col: 16, row: 10, kind: 'pineB', ox: 4, oy: 16, sc: 0.84 },
-    { col: 18, row: 10, kind: 'oak', ox: 0, oy: 16, sc: 0.9 },
+    // South forest border
+    { col: 2, row: 10, kind: treeB, ox: -2, oy: 16, sc: 0.9 },
+    { col: 3, row: 10, kind: 'shrub', ox: 12, oy: 14, sc: 0.82 },
+    { col: 4, row: 10, kind: 'stump', ox: 2, oy: 18, sc: 0.92 },
+    { col: 6, row: 10, kind: treeC, ox: 0, oy: 18, sc: 0.9 },
+    { col: 14, row: 10, kind: treeA, ox: -4, oy: 18, sc: 0.9 },
+    { col: 15, row: 10, kind: 'log', ox: 6, oy: 17, sc: 0.88 },
+    { col: 16, row: 10, kind: treeB, ox: 4, oy: 16, sc: 0.88 },
+    { col: 18, row: 10, kind: treeC, ox: 0, oy: 16, sc: 0.94 },
+    { col: 19, row: 10, kind: 'shrub', ox: 8, oy: 14, sc: 0.88 },
   ];
   for (const s of rimSpots) {
     props.push({
@@ -145,24 +169,34 @@ export function createValleyMap(): WorldMap {
       offsetX: 0,
       offsetY: 0,
       rotation: rng() * Math.PI * 2,
-      scale: 1.0,
+      scale: 1.04,
     });
   }
 
-  addBaseRimProps(props, nextId, rng);
+  addBaseRimProps(props, nextId, rng, 'valley');
 
-  // Warm lanterns flanking spawn portal & castle gate + reeds hugging coves
+  // Storyboard props: siege red banner at portal, royal blue banners at keep, warm lanterns, reeds, logs & cove shrubs
   const extraProps: Array<{ col: number; row: number; kind: SceneryProp['kind']; ox?: number; oy?: number; sc?: number }> = [
     { col: 1, row: 4, kind: 'lantern', ox: 18, oy: 12, sc: 1 },
     { col: 1, row: 6, kind: 'lantern', ox: 18, oy: -12, sc: 1 },
+    { col: 0, row: 4, kind: 'banner_red', ox: 18, oy: 14, sc: 1.02 },
+    { col: 0, row: 6, kind: 'banner_red', ox: 18, oy: -14, sc: 1.02 },
     { col: 20, row: 5, kind: 'lantern', ox: -22, oy: 14, sc: 1 },
     { col: 20, row: 7, kind: 'lantern', ox: -22, oy: -14, sc: 1 },
-    { col: 4, row: 1, kind: 'reeds', ox: -18, oy: 18, sc: 0.95 },
-    { col: 7, row: 1, kind: 'reeds', ox: 18, oy: 18, sc: 0.9 },
-    { col: 13, row: 1, kind: 'reeds', ox: -18, oy: 18, sc: 0.95 },
-    { col: 16, row: 1, kind: 'reeds', ox: 18, oy: 18, sc: 0.88 },
-    { col: 8, row: 10, kind: 'reeds', ox: -18, oy: -16, sc: 0.92 },
-    { col: 12, row: 10, kind: 'reeds', ox: 18, oy: -16, sc: 0.95 },
+    { col: 21, row: 5, kind: 'banner_blue', ox: -16, oy: 12, sc: 1.05 },
+    { col: 21, row: 7, kind: 'banner_blue', ox: -16, oy: -12, sc: 1.05 },
+    { col: 4, row: 1, kind: 'reeds', ox: -18, oy: 18, sc: 0.98 },
+    { col: 6, row: 2, kind: 'reeds', ox: 10, oy: -20, sc: 0.85 },
+    { col: 7, row: 1, kind: 'reeds', ox: 18, oy: 18, sc: 0.94 },
+    { col: 13, row: 1, kind: 'reeds', ox: -18, oy: 18, sc: 0.98 },
+    { col: 15, row: 2, kind: 'reeds', ox: -6, oy: -20, sc: 0.86 },
+    { col: 16, row: 1, kind: 'reeds', ox: 18, oy: 18, sc: 0.9 },
+    { col: 8, row: 10, kind: 'reeds', ox: -18, oy: -16, sc: 0.95 },
+    { col: 10, row: 9, kind: 'reeds', ox: 4, oy: 20, sc: 0.86 },
+    { col: 12, row: 10, kind: 'reeds', ox: 18, oy: -16, sc: 0.98 },
+    { col: 5, row: 2, kind: 'log', ox: -2, oy: -18, sc: 0.88 },
+    { col: 17, row: 10, kind: 'stump', ox: 8, oy: 14, sc: 0.82 },
+    { col: 9, row: 1, kind: 'oak', ox: -6, oy: -15, sc: 0.78 },
   ];
   for (const s of extraProps) {
     props.push({
@@ -181,7 +215,7 @@ export function createValleyMap(): WorldMap {
 }
 
 /**
- * Twin Bastions: golden highland plateau with symmetrical rock pillars & wide flank curves.
+ * Twin Bastions: golden-autumn highland plateau with carved sandstone ruin pillars & flickering braziers.
  */
 export function createTwinPillarsMap(): WorldMap {
   const cols = GRID_COLS;
@@ -226,34 +260,60 @@ export function createTwinPillarsMap(): WorldMap {
   let propId = 1;
   const nextId = () => propId++;
 
+  // Landmark sandstone ruin obelisks replacing generic boulders!
   for (const r of rockCells) {
     props.push({
       id: nextId(),
-      kind: 'boulder',
+      kind: 'pillar',
       col: r.col,
       row: r.row,
       offsetX: 0,
       offsetY: 0,
-      rotation: rng() * Math.PI * 2,
-      scale: 1.0,
+      rotation: 0,
+      scale: r.col === 10 || r.col === 11 ? 1.06 : 0.98,
     });
   }
 
-  addBaseRimProps(props, nextId, rng);
-  props.push(
-    { id: nextId(), kind: 'lantern', col: 1, row: 5, offsetX: 18, offsetY: 12, rotation: 0, scale: 1 },
-    { id: nextId(), kind: 'lantern', col: 1, row: 7, offsetX: 18, offsetY: -12, rotation: 0, scale: 1 },
-    { id: nextId(), kind: 'lantern', col: 20, row: 4, offsetX: -22, offsetY: 14, rotation: 0, scale: 1 },
-    { id: nextId(), kind: 'lantern', col: 20, row: 6, offsetX: -22, offsetY: -14, rotation: 0, scale: 1 },
-    { id: nextId(), kind: 'reeds', col: 9, row: 1, offsetX: -16, offsetY: 18, rotation: 0.4, scale: 0.9 },
-    { id: nextId(), kind: 'reeds', col: 12, row: 1, offsetX: 16, offsetY: 18, rotation: 1.2, scale: 0.92 },
-  );
+  addBaseRimProps(props, nextId, rng, 'twin_pillars');
+
+  const extraProps: Array<{ col: number; row: number; kind: SceneryProp['kind']; ox?: number; oy?: number; sc?: number }> = [
+    { col: 1, row: 5, kind: 'brazier', ox: 18, oy: 12, sc: 1.0 },
+    { col: 1, row: 7, kind: 'brazier', ox: 18, oy: -12, sc: 1.0 },
+    { col: 0, row: 5, kind: 'banner_red', ox: 18, oy: 14, sc: 1.04 },
+    { col: 0, row: 7, kind: 'banner_red', ox: 18, oy: -14, sc: 1.04 },
+    { col: 20, row: 4, kind: 'brazier', ox: -22, oy: 14, sc: 1.0 },
+    { col: 20, row: 6, kind: 'brazier', ox: -22, oy: -14, sc: 1.0 },
+    { col: 21, row: 4, kind: 'banner_blue', ox: -16, oy: 12, sc: 1.06 },
+    { col: 21, row: 6, kind: 'banner_blue', ox: -16, oy: -12, sc: 1.06 },
+    { col: 9, row: 1, kind: 'reeds', ox: -16, oy: 18, sc: 0.92 },
+    { col: 12, row: 1, kind: 'reeds', ox: 16, oy: 18, sc: 0.94 },
+    { col: 9, row: 10, kind: 'reeds', ox: -16, oy: -16, sc: 0.92 },
+    { col: 12, row: 10, kind: 'reeds', ox: 16, oy: -16, sc: 0.94 },
+    { col: 6, row: 1, kind: 'cypress', ox: 8, oy: -14, sc: 0.98 },
+    { col: 15, row: 1, kind: 'cypress', ox: -8, oy: -14, sc: 0.98 },
+    { col: 5, row: 10, kind: 'cypress', ox: 4, oy: 16, sc: 0.95 },
+    { col: 17, row: 10, kind: 'cypress', ox: -4, oy: 16, sc: 0.95 },
+    { col: 8, row: 1, kind: 'brazier', ox: -18, oy: -4, sc: 0.85 },
+    { col: 13, row: 10, kind: 'brazier', ox: 18, oy: 6, sc: 0.85 },
+  ];
+  for (const s of extraProps) {
+    props.push({
+      id: nextId(),
+      kind: s.kind,
+      col: s.col,
+      row: s.row,
+      offsetX: s.ox ?? 0,
+      offsetY: s.oy ?? 0,
+      rotation: rng() * Math.PI * 2,
+      scale: s.sc ?? 1,
+    });
+  }
 
   return { id: 'twin_pillars', cols, rows, tiles, spawn, base, props };
 }
 
 /**
- * River Gorge: dramatic central water basin forcing invaders through upper or lower crossings.
+ * River Gorge: deep mossy blue-spruce pine gorge with slate crags & central split-river basin.
  */
 export function createCanyonMap(): WorldMap {
   const cols = GRID_COLS;
@@ -300,28 +360,61 @@ export function createCanyonMap(): WorldMap {
   let propId = 1;
   const nextId = () => propId++;
 
+  // Jagged stratified slate crags matching the mossy gorge biome
   for (const r of rockCells) {
     props.push({
       id: nextId(),
-      kind: 'boulder',
+      kind: 'canyon_rock',
       col: r.col,
       row: r.row,
       offsetX: 0,
       offsetY: 0,
       rotation: rng() * Math.PI * 2,
-      scale: 1.0,
+      scale: 1.04,
     });
   }
 
-  addBaseRimProps(props, nextId, rng);
-  props.push(
-    { id: nextId(), kind: 'lantern', col: 1, row: 4, offsetX: 18, offsetY: 12, rotation: 0, scale: 1 },
-    { id: nextId(), kind: 'lantern', col: 1, row: 6, offsetX: 18, offsetY: -12, rotation: 0, scale: 1 },
-    { id: nextId(), kind: 'lantern', col: 20, row: 4, offsetX: -22, offsetY: 14, rotation: 0, scale: 1 },
-    { id: nextId(), kind: 'lantern', col: 20, row: 6, offsetX: -22, offsetY: -14, rotation: 0, scale: 1 },
-    { id: nextId(), kind: 'reeds', col: 9, row: 4, offsetX: -12, offsetY: -12, rotation: 0.2, scale: 0.9 },
-    { id: nextId(), kind: 'reeds', col: 12, row: 7, offsetX: 14, offsetY: 12, rotation: 1.5, scale: 0.92 },
-  );
+  addBaseRimProps(props, nextId, rng, 'canyon');
+
+  const extraProps: Array<{ col: number; row: number; kind: SceneryProp['kind']; ox?: number; oy?: number; sc?: number }> = [
+    { col: 1, row: 4, kind: 'brazier', ox: 18, oy: 12, sc: 1 },
+    { col: 1, row: 6, kind: 'brazier', ox: 18, oy: -12, sc: 1 },
+    { col: 0, row: 4, kind: 'banner_red', ox: 18, oy: 14, sc: 1.02 },
+    { col: 0, row: 6, kind: 'banner_red', ox: 18, oy: -14, sc: 1.02 },
+    { col: 20, row: 4, kind: 'brazier', ox: -22, oy: 14, sc: 1 },
+    { col: 20, row: 6, kind: 'brazier', ox: -22, oy: -14, sc: 1 },
+    { col: 21, row: 4, kind: 'banner_blue', ox: -16, oy: 12, sc: 1.05 },
+    { col: 21, row: 6, kind: 'banner_blue', ox: -16, oy: -12, sc: 1.05 },
+
+    // Lush reeds & lantern beacons hugging the central gorge basin edges (never blocking buildable cells)
+    { col: 9, row: 4, kind: 'reeds', ox: -14, oy: -16, sc: 1.0 },
+    { col: 10, row: 4, kind: 'reeds', ox: 4, oy: -18, sc: 0.92 },
+    { col: 12, row: 4, kind: 'reeds', ox: 16, oy: -14, sc: 0.96 },
+    { col: 9, row: 7, kind: 'reeds', ox: -14, oy: 16, sc: 0.98 },
+    { col: 11, row: 7, kind: 'reeds', ox: -2, oy: 18, sc: 0.92 },
+    { col: 12, row: 7, kind: 'reeds', ox: 16, oy: 16, sc: 1.0 },
+    { col: 9, row: 5, kind: 'reeds', ox: -20, oy: 8, sc: 0.88 },
+    { col: 12, row: 6, kind: 'reeds', ox: 20, oy: -8, sc: 0.9 },
+
+    // Scenic gorge moss logs & border spruce accents
+    { col: 4, row: 1, kind: 'pineSpruce', ox: 4, oy: -16, sc: 0.88 },
+    { col: 7, row: 1, kind: 'log', ox: -8, oy: -14, sc: 0.9 },
+    { col: 15, row: 1, kind: 'pineSpruce', ox: 6, oy: -16, sc: 0.88 },
+    { col: 11, row: 10, kind: 'log', ox: -4, oy: 18, sc: 0.92 },
+    { col: 8, row: 10, kind: 'pineSpruce', ox: -2, oy: 18, sc: 0.86 },
+  ];
+  for (const s of extraProps) {
+    props.push({
+      id: nextId(),
+      kind: s.kind,
+      col: s.col,
+      row: s.row,
+      offsetX: s.ox ?? 0,
+      offsetY: s.oy ?? 0,
+      rotation: rng() * Math.PI * 2,
+      scale: s.sc ?? 1,
+    });
+  }
 
   return { id: 'canyon', cols, rows, tiles, spawn, base, props };
 }

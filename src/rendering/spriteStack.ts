@@ -2178,5 +2178,386 @@ export class SpriteStackRenderer {
       },
       { grain: 10, ao: 0.38 },
     );
+
+    // ── SCENERY: COOL BLUE-SPRUCE PINE (River Gorge) ──
+    this.assets['pineSpruce'] = makePine('pineSpruce', '#15393a', '#215858', '#468c82', 29);
+
+    // ── SCENERY: GOLDEN AUTUMN BIRCH/MAPLE (Twin Bastions) ──
+    this.assets['autumn_tree'] = buildStack(
+      'autumn_tree',
+      60,
+      60,
+      26,
+      1.3,
+      (ctx, z, _t, w, h) => {
+        const cx = w / 2;
+        const cy = h / 2;
+        if (z <= 7) {
+          // Pale silver-birch bark trunk with subtle dark lenticels
+          ctx.fillStyle = z % 2 === 0 ? '#dfd6c7' : '#cfc4b2';
+          if (z <= 2) {
+            for (let i = 0; i < 4; i++) {
+              const a = (i * Math.PI) / 2 + 0.35;
+              ctx.beginPath();
+              ctx.ellipse(cx + Math.cos(a) * 4, cy + Math.sin(a) * 4, 8 - z * 1.4, 3.2, a, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          ctx.beginPath();
+          ctx.arc(cx, cy, 5.4 - z * 0.2, 0, Math.PI * 2);
+          ctx.fill();
+          if (z % 2 === 1) {
+            ctx.fillStyle = '#4a4035';
+            ctx.fillRect(cx - 2.2, cy - 1, 3.2, 1.3);
+          }
+        } else {
+          const ct = (z - 7) / 18;
+          const r = Math.sin(ct * Math.PI) * 16.2 + 3.8;
+          const col = ct > 0.72 ? '#facc15' : ct > 0.42 ? '#ea7d1e' : '#b53f1e';
+          ctx.fillStyle = adjustHexBrightness(col, 0.94 + (z % 2) * 0.08);
+          ctx.beginPath();
+          ctx.arc(cx, cy, r * 0.86, 0, Math.PI * 2);
+          ctx.arc(cx - r * 0.5, cy - r * 0.24, r * 0.64, 0, Math.PI * 2);
+          ctx.arc(cx + r * 0.46, cy + r * 0.26, r * 0.6, 0, Math.PI * 2);
+          ctx.arc(cx + r * 0.2, cy - r * 0.44, r * 0.56, 0, Math.PI * 2);
+          ctx.arc(cx - r * 0.26, cy + r * 0.42, r * 0.54, 0, Math.PI * 2);
+          ctx.fill();
+          if (ct > 0.78) {
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(cx - 3.2, cy - 3.2, r * 0.46, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      },
+      { grain: 16, ao: 0.4 },
+    );
+
+    // ── SCENERY: SLENDER HIGHLAND CYPRESS (Twin Bastions) ──
+    this.assets['cypress'] = buildStack(
+      'cypress',
+      40,
+      40,
+      30,
+      1.25,
+      (ctx, z, _t, w, h) => {
+        const cx = w / 2;
+        const cy = h / 2;
+        if (z <= 4) {
+          ctx.fillStyle = '#573c26';
+          ctx.beginPath();
+          ctx.arc(cx, cy, 3.8 - z * 0.2, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          const ct = (z - 4) / 25;
+          // Elegant flame/candle silhouette tapering smoothly to a fine tip
+          const r = Math.max(1.6, Math.sin(Math.pow(ct, 0.72) * Math.PI) * 9.5 + (1 - ct) * 2.2);
+          ctx.fillStyle = ct > 0.72 ? '#618f43' : ct > 0.35 ? '#3a6232' : '#244222';
+          ctx.beginPath();
+          const lobes = 7;
+          for (let i = 0; i < lobes * 2; i++) {
+            const a = (i * Math.PI) / lobes + z * 0.35;
+            const pr = r * (i % 2 === 0 ? 1.05 : 0.8);
+            const px = cx + Math.cos(a) * pr;
+            const py = cy + Math.sin(a) * pr;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fill();
+        }
+      },
+      { grain: 12, ao: 0.42 },
+    );
+
+    // ── SCENERY: CARVED SANDSTONE RUIN PILLAR (Twin Bastions anchor) ──
+    this.assets['pillar'] = buildStack(
+      'pillar',
+      60,
+      60,
+      26,
+      1.35,
+      (ctx, z, t, w, h) => {
+        const cx = w / 2;
+        const cy = h / 2;
+        if (z <= 3) {
+          // Wide stepped sandstone plinth + tumbled rubble chips
+          if (z <= 1) {
+            ctx.fillStyle = '#8b7756';
+            ctx.beginPath();
+            ctx.arc(cx + 21, cy + 13, 3.6, 0, Math.PI * 2);
+            ctx.arc(cx - 21, cy - 11, 3.0, 0, Math.PI * 2);
+            ctx.arc(cx - 18, cy + 16, 2.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          const s = 21 - z * 1.4;
+          ctx.fillStyle = z === 3 ? '#c9b086' : '#a89068';
+          ctx.beginPath();
+          ctx.roundRect(cx - s, cy - s, s * 2, s * 2, 3);
+          ctx.fill();
+          // Recessed carve groove
+          ctx.strokeStyle = 'rgba(66, 48, 28, 0.35)';
+          ctx.lineWidth = 1.4;
+          ctx.strokeRect(cx - s + 3, cy - s + 3, (s - 3) * 2, (s - 3) * 2);
+        } else if (z <= 19) {
+          // Fluted octagonal shaft with weathered diagonal bevel & brass band
+          const isGoldBand = z === 6 || z === 17;
+          const r = isGoldBand ? 14.2 : 12.6 + (z === 4 ? 1.8 : 0);
+          ctx.fillStyle = isGoldBand
+            ? '#d9a441'
+            : z % 4 === 0
+              ? '#b99f75'
+              : '#d5be94';
+          drawOctagon(ctx, cx, cy, r);
+          ctx.fill();
+          if (!isGoldBand) {
+            // Subtle flute notches around shaft
+            ctx.fillStyle = 'rgba(72, 54, 34, 0.28)';
+            for (let i = 0; i < 8; i++) {
+              const a = (i * Math.PI) / 4;
+              ctx.beginPath();
+              ctx.arc(cx + Math.cos(a) * (r - 0.8), cy + Math.sin(a) * (r - 0.8), 1.4, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          // Subtle diagonal chisel crack
+          if (z >= 10 && z <= 14) {
+            ctx.strokeStyle = 'rgba(62, 46, 26, 0.42)';
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.moveTo(cx - 8, cy + 4);
+            ctx.lineTo(cx + 6, cy - 3);
+            ctx.stroke();
+          }
+        } else {
+          // Stepped carved sandstone capital crown with warm golden sun-crest & corner moss tuft
+          const ct = (z - 20) / 5;
+          const s = 14 + Math.min(3, z - 20);
+          ctx.fillStyle = z >= 24 ? '#ead9b3' : z >= 22 ? '#d8c092' : '#c0a272';
+          ctx.beginPath();
+          ctx.roundRect(cx - s, cy - s, s * 2, s * 2, 2.6);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(78, 54, 28, 0.34)';
+          ctx.lineWidth = 1.2;
+          ctx.strokeRect(cx - s + 2.2, cy - s + 2.2, (s - 2.2) * 2, (s - 2.2) * 2);
+          if (ct >= 0.6) {
+            // Subtle asymmetrical moss patch clinging to the northwest corner
+            ctx.fillStyle = '#5c7f3e';
+            ctx.beginPath();
+            ctx.arc(cx - s + 4.5, cy - s + 4.5, 4.2, 0, Math.PI * 2);
+            ctx.arc(cx - s + 8.5, cy - s + 3.2, 2.6, 0, Math.PI * 2);
+            ctx.fill();
+            // Raised gilded bronze sun-crest medallion
+            ctx.fillStyle = '#9c6a24';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 7.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#f0bc42';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 5.6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fef3c7';
+            ctx.beginPath();
+            ctx.arc(cx - 1.4, cy - 1.4, 2.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      },
+      { grain: 16, ao: 0.42 },
+    );
+
+    // ── SCENERY: STRATIFIED SLATE CRAG (River Gorge anchor) ──
+    this.assets['canyon_rock'] = buildStack(
+      'canyon_rock',
+      60,
+      60,
+      23,
+      1.32,
+      (ctx, z, t, w, h) => {
+        const cx = w / 2;
+        const cy = h / 2;
+        if (z <= 1) {
+          ctx.fillStyle = '#38464d';
+          ctx.beginPath();
+          ctx.arc(cx + 22, cy + 12, 3.8, 0, Math.PI * 2);
+          ctx.arc(cx - 21, cy + 11, 3.2, 0, Math.PI * 2);
+          ctx.arc(cx - 16, cy - 16, 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const tier = Math.floor(z / 5);
+        const r = (1 - t * 0.36) * 23.5 - (z % 5 === 0 ? 0.8 : 0);
+        const col =
+          t > 0.84
+            ? '#3e7b68' // teal-moss cap
+            : t > 0.62
+              ? '#64767f'
+              : t > 0.32
+                ? '#4c5b63'
+                : '#364147';
+        ctx.fillStyle = adjustHexBrightness(col, 0.94 + (z % 3) * 0.05);
+        ctx.beginPath();
+        const pts = 8;
+        for (let i = 0; i < pts; i++) {
+          const a = (i * Math.PI * 2) / pts + tier * 0.14;
+          const crag = 0.78 + hash2(i + 5, tier + 2) * 0.38;
+          const px = cx + Math.cos(a) * r * crag;
+          const py = cy + Math.sin(a) * r * crag;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        // Horizontal sedimentary slate banding
+        if (z >= 4 && z <= 18 && z % 3 === 0) {
+          ctx.strokeStyle = 'rgba(20, 30, 36, 0.42)';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(cx - r * 0.6, cy - 1);
+          ctx.lineTo(cx + r * 0.55, cy + 4);
+          ctx.stroke();
+        }
+      },
+      { grain: 22, ao: 0.44 },
+    );
+
+    // ── SCENERY: STONE & IRON FIRE BRAZIER (animated glow in renderer) ──
+    this.assets['brazier'] = buildStack(
+      'brazier',
+      34,
+      34,
+      16,
+      1.2,
+      (ctx, z, _t, w, h) => {
+        const cx = w / 2;
+        const cy = h / 2;
+        if (z <= 3) {
+          ctx.fillStyle = z % 2 === 0 ? '#787166' : '#635d54';
+          drawOctagon(ctx, cx, cy, 9.6 - z * 0.9);
+          ctx.fill();
+        } else if (z <= 7) {
+          ctx.fillStyle = '#332e2a';
+          ctx.beginPath();
+          ctx.arc(cx, cy, 5.2, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (z <= 11) {
+          // Iron fire bowl rim
+          ctx.fillStyle = '#262320';
+          drawOctagon(ctx, cx, cy, 8.6 + (z - 8) * 0.6);
+          ctx.fill();
+          ctx.fillStyle = z >= 10 ? '#f97316' : '#991b1b';
+          ctx.beginPath();
+          ctx.arc(cx, cy, 6.2, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Flickering bright flame tongue peak
+          const fr = Math.max(1.5, 5.6 - (z - 12) * 1.15);
+          ctx.fillStyle = z >= 14 ? '#fef08a' : '#fb923c';
+          ctx.beginPath();
+          ctx.arc(cx, cy, fr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      },
+      { directional: false, ao: 0.25 },
+    );
+
+    // ── SCENERY: HERALDIC BANNER POST (animated fluttering pennant in renderer) ──
+    const makeBannerPost = (name: string, trimColor: string) =>
+      buildStack(
+        name,
+        24,
+        24,
+        22,
+        1.25,
+        (ctx, z, _t, w, h) => {
+          const cx = w / 2;
+          const cy = h / 2;
+          if (z <= 2) {
+            ctx.fillStyle = '#6f695f';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 4.6 - z * 0.6, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (z <= 19) {
+            ctx.fillStyle = z % 2 === 0 ? '#5c3c22' : '#4a2f19';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 2.0, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.fillStyle = trimColor;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 3.0 - (z - 20) * 0.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        },
+        { directional: false, ao: 0.28 },
+      );
+
+    this.assets['banner_blue'] = makeBannerPost('banner_blue', '#facc15');
+    this.assets['banner_red'] = makeBannerPost('banner_red', '#fb923c');
+
+    // ── SCENERY: FLOWERING BERRY SHRUB ──
+    this.assets['shrub'] = buildStack(
+      'shrub',
+      40,
+      40,
+      11,
+      1.18,
+      (ctx, z, t, w, h) => {
+        const cx = w / 2;
+        const cy = h / 2;
+        const r = Math.sin(t * Math.PI * 0.85 + 0.15) * 11.8 + 2.4;
+        ctx.fillStyle = t > 0.72 ? '#68a846' : t > 0.35 ? '#3d7430' : '#21451b';
+        ctx.beginPath();
+        ctx.arc(cx - r * 0.55, cy + r * 0.12, r * 0.56, 0, Math.PI * 2);
+        ctx.arc(cx + r * 0.52, cy + r * 0.16, r * 0.52, 0, Math.PI * 2);
+        ctx.arc(cx + r * 0.12, cy - r * 0.48, r * 0.54, 0, Math.PI * 2);
+        ctx.arc(cx - r * 0.22, cy - r * 0.22, r * 0.66, 0, Math.PI * 2);
+        ctx.arc(cx + r * 0.18, cy + r * 0.36, r * 0.46, 0, Math.PI * 2);
+        ctx.fill();
+        if (z >= 6 && z <= 9) {
+          ctx.fillStyle = z % 2 === 0 ? '#f43f5e' : '#fef08a';
+          ctx.beginPath();
+          ctx.arc(cx - 5.2, cy - 2.2, 1.5, 0, Math.PI * 2);
+          ctx.arc(cx + 5.1, cy + 2.1, 1.4, 0, Math.PI * 2);
+          ctx.arc(cx + 1.4, cy - 5.8, 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      },
+      { grain: 14, ao: 0.36 },
+    );
+
+    // ── SCENERY: MOSSY FALLEN LOG ──
+    this.assets['log'] = buildStack(
+      'log',
+      48,
+      30,
+      9,
+      1.15,
+      (ctx, z, t, w, h) => {
+        const cx = w / 2;
+        const cy = h / 2;
+        const bw = 32;
+        const bh = Math.max(3, Math.sin(t * Math.PI * 0.92 + 0.12) * 10.5);
+        ctx.fillStyle = t > 0.72 ? '#59883e' : z % 2 === 0 ? '#5c3c24' : '#4a2f1c';
+        ctx.beginPath();
+        ctx.roundRect(cx - bw * 0.5, cy - bh * 0.5, bw, bh, bh * 0.45);
+        ctx.fill();
+        // Cut end heartwood grain
+        if (z >= 2 && z <= 6) {
+          ctx.fillStyle = '#c8a376';
+          ctx.beginPath();
+          ctx.ellipse(cx + bw * 0.46, cy, 2.2, bh * 0.36, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Tiny shelf mushrooms hugging the mossy ridge
+        if (z >= 6 && z <= 8) {
+          ctx.fillStyle = '#fde68a';
+          ctx.beginPath();
+          ctx.arc(cx - 5, cy - 2, 2.3, 0, Math.PI * 2);
+          ctx.arc(cx - 1.5, cy + 1.5, 1.7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      },
+      { grain: 12, ao: 0.38 },
+    );
   }
 }
