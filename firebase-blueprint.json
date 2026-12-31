@@ -79,12 +79,99 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Private player account and cloud-saved Stackfort progression tied to a verified Google account. Contains zero PII (no email or phone).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the account owner; must match document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 28,
+          "description": "Editable commander nickname synced to multiplayer lobby."
+        },
+        "preferredMapId": {
+          "type": "string",
+          "enum": ["valley", "twin_pillars", "canyon"],
+          "description": "Default arena map selected when returning to Stackfort."
+        },
+        "bestWave": {
+          "type": "integer",
+          "description": "Highest Solo wave reached (0..999)."
+        },
+        "soloWins": {
+          "type": "integer",
+          "description": "Total Solo victories earned (0..1000000)."
+        },
+        "soloGames": {
+          "type": "integer",
+          "description": "Total completed Solo runs (0..1000000)."
+        },
+        "totalKills": {
+          "type": "integer",
+          "description": "Cumulative enemies defeated in Solo matches (0..100000000)."
+        },
+        "totalGoldEarned": {
+          "type": "integer",
+          "description": "Cumulative gold earned across completed Solo runs (0..1000000000)."
+        },
+        "mpWins": {
+          "type": "integer",
+          "description": "Total 1v1 Multiplayer victories (0..1000000)."
+        },
+        "mpMatches": {
+          "type": "integer",
+          "description": "Total completed 1v1 Multiplayer matches (0..1000000)."
+        },
+        "mapCleared": {
+          "type": "array",
+          "description": "Arena maps conquered in Solo (0..3 items from fixed allowlist).",
+          "enum": ["valley", "twin_pillars", "canyon"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp recorded on account creation (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp recorded on latest progress save."
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "preferredMapId",
+        "bestWave",
+        "soloWins",
+        "soloGames",
+        "totalKills",
+        "totalGoldEarned",
+        "mpWins",
+        "mpMatches",
+        "mapCleared",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
     "/surveyResponses/{responseId}": {
       "schema": { "$ref": "#/entities/SurveyResponse" },
       "description": "Stores verified player feature votes and suggestions (one document per player UID)."
+    },
+    "/players/{userId}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Private owner-only account profile storing cloud-saved progress, stats, and preferences."
     }
   }
 }

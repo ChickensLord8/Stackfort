@@ -150,6 +150,16 @@ export class GameEngine {
     this.pushHudSnapshot(true);
   }
 
+  public syncBestWave(wave: number): void {
+    const clean = Math.max(0, Math.trunc(wave));
+    if (clean > this.bestWave) {
+      this.bestWave = clean;
+      saveBestWave(clean);
+      this.hudDirty = true;
+      this.pushHudSnapshot(true);
+    }
+  }
+
   private handleWindowResize = () => this.updateCanvasSize();
 
   public dispose(): void {

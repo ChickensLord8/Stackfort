@@ -25,6 +25,15 @@ import {
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import {
+  createDefaultPlayerProfile,
+  PLAYER_MAP_IDS,
+  sanitizeMapCleared,
+  sanitizeProfileFields,
+  sanitizeProfileName,
+  type PlayerProfile,
+} from '../shared/playerProfile';
+import type { MapId } from '../shared/mpRules';
+import {
   sanitizeSurveyDraft,
   SURVEY_ADMIN_EMAIL,
   type FavoriteModeId,
@@ -111,14 +120,17 @@ export function isSurveyAdmin(user: User | null): boolean {
   );
 }
 
-export async function signInWithGoogleForSurvey(): Promise<User> {
+export async function signInWithGoogle(): Promise<User> {
   const result = await signInWithPopup(auth, googleProvider);
   return result.user;
 }
 
-export async function signOutSurvey(): Promise<void> {
+export async function signOutAccount(): Promise<void> {
   await signOut(auth);
 }
+
+export const signInWithGoogleForSurvey = signInWithGoogle;
+export const signOutSurvey = signOutAccount;
 
 function toRecord(id: string, data: Record<string, unknown>): SurveyResponseRecord {
   const toMs = (val: unknown): number => {
@@ -235,5 +247,150 @@ export async function deleteSurveyResponse(responseId: string): Promise<void> {
     await deleteDoc(doc(db, COLLECTION_NAME, responseId));
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+const PLAYERS_COLLECTION = 'players';
+
+function toPlayerProfile(id: string, data: Record<string, unknown>): PlayerProfile {
+  const toMs = (val: unknown): number => {
+    if (val instanceof Timestamp) return val.toMillis();
+    if (typeof val === 'number') return val;
+    return Date.now();
+  };
+  const preferredMap = PLAYER_MAP_IDS.includes(data.preferredMapId as MapId)
+    ? (data.preferredMapId as MapId)
+    : 'valley';
+
+  return sanitizeProfileFields({
+    ownerId: String(data.ownerId ?? id),
+    displayName: typeof data.displayName === 'string' ? data.displayName : 'Commander',
+    preferredMapId: preferredMap,
+    bestWave: typeof data.bestWave === 'number' ? data.bestWave : 0,
+    soloWins: typeof data.soloWins === 'number' ? data.soloWins : 0,
+    soloGames: typeof data.soloGames === 'number' ? data.soloGames : 0,
+    totalKills: typeof data.totalKills === 'number' ? data.totalKills : 0,
+    totalGoldEarned: typeof data.totalGoldEarned === 'number' ? data.totalGoldEarned : 0,
+    mpWins: typeof data.mpWins === 'number' ? data.mpWins : 0,
+    mpMatches: typeof data.mpMatches === 'number' ? data.mpMatches : 0,
+    mapCleared: sanitizeMapCleared(data.mapCleared),
+    createdAtMs: toMs(data.createdAt),
+    updatedAtMs: toMs(data.updatedAt),
+  });
+}
+
+export async function fetchPlayerProfile(uid: string): Promise<PlayerProfile | null> {
+  const path = `${PLAYERS_COLLECTION}/${uid}`;
+  try {
+    const snap = await getDoc(doc(db, PLAYERS_COLLECTION, uid));
+    if (!snap.exists()) return null;
+    return toPlayerProfile(snap.id, snap.data() as Record<string, unknown>);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function ensurePlayerProfile(
+  user: User,
+  localBestWave: number,
+  preferredMapId: MapId,
+): Promise<PlayerProfile> {
+  const existing = await fetchPlayerProfile(user.uid);
+  if (existing) {
+    const safeLocalBest = Math.max(0, Math.min(999, Math.trunc(localBestWave)));
+    if (safeLocalBest > existing.bestWave) {
+      const upgraded = sanitizeProfileFields({
+        ...existing,
+        bestWave: safeLocalBest,
+        updatedAtMs: Date.now(),
+      });
+      await savePlayerProfileProgress(user.uid, upgraded);
+      return upgraded;
+    }
+    return existing;
+  }
+
+  const fallbackName = user.displayName?.split(' ')[0] || 'Commander';
+  const fresh = createDefaultPlayerProfile(
+    user.uid,
+    fallbackName,
+    localBestWave,
+    preferredMapId,
+    Date.now(),
+  );
+  const path = `${PLAYERS_COLLECTION}/${user.uid}`;
+  try {
+    await setDoc(doc(db, PLAYERS_COLLECTION, user.uid), {
+      ownerId: fresh.ownerId,
+      displayName: fresh.displayName,
+      preferredMapId: fresh.preferredMapId,
+      bestWave: fresh.bestWave,
+      soloWins: fresh.soloWins,
+      soloGames: fresh.soloGames,
+      totalKills: fresh.totalKills,
+      totalGoldEarned: fresh.totalGoldEarned,
+      mpWins: fresh.mpWins,
+      mpMatches: fresh.mpMatches,
+      mapCleared: fresh.mapCleared,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return fresh;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function savePlayerProfileProgress(
+  uid: string,
+  nextProfile: PlayerProfile,
+): Promise<void> {
+  const clean = sanitizeProfileFields(nextProfile);
+  const path = `${PLAYERS_COLLECTION}/${uid}`;
+  try {
+    await updateDoc(doc(db, PLAYERS_COLLECTION, uid), {
+      displayName: clean.displayName,
+      preferredMapId: clean.preferredMapId,
+      bestWave: clean.bestWave,
+      soloWins: clean.soloWins,
+      soloGames: clean.soloGames,
+      totalKills: clean.totalKills,
+      totalGoldEarned: clean.totalGoldEarned,
+      mpWins: clean.mpWins,
+      mpMatches: clean.mpMatches,
+      mapCleared: clean.mapCleared,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function updatePlayerProfilePreferences(
+  uid: string,
+  displayName: string,
+  preferredMapId: MapId,
+): Promise<{ displayName: string; preferredMapId: MapId }> {
+  const cleanName = sanitizeProfileName(displayName, 'Commander');
+  const cleanMap = PLAYER_MAP_IDS.includes(preferredMapId) ? preferredMapId : 'valley';
+  const path = `${PLAYERS_COLLECTION}/${uid}`;
+  try {
+    await updateDoc(doc(db, PLAYERS_COLLECTION, uid), {
+      displayName: cleanName,
+      preferredMapId: cleanMap,
+      updatedAt: serverTimestamp(),
+    });
+    return { displayName: cleanName, preferredMapId: cleanMap };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deletePlayerProfile(uid: string): Promise<void> {
+  const path = `${PLAYERS_COLLECTION}/${uid}`;
+  try {
+    await deleteDoc(doc(db, PLAYERS_COLLECTION, uid));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }

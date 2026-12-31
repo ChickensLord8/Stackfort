@@ -1,5 +1,12 @@
 import { ARENA_MAP_ORDER, ARENA_MAPS, MapId } from '../shared/mpRules';
-import { CrownIcon, ScrollVoteIcon, ShieldIcon, SwordFlameIcon, UsersIcon } from './Icons';
+import {
+  AccountCrestIcon,
+  CrownIcon,
+  ScrollVoteIcon,
+  ShieldIcon,
+  SwordFlameIcon,
+  UsersIcon,
+} from './Icons';
 
 interface TitleOverlayProps {
   onStartSolo: () => void;
@@ -8,6 +15,9 @@ interface TitleOverlayProps {
   mapId: MapId;
   onSelectMap: (mapId: MapId) => void;
   onOpenSurvey: () => void;
+  onOpenAccount: () => void;
+  accountLabel: string | null;
+  accountRank?: string | null;
 }
 
 export function TitleOverlay({
@@ -17,6 +27,9 @@ export function TitleOverlay({
   mapId,
   onSelectMap,
   onOpenSurvey,
+  onOpenAccount,
+  accountLabel,
+  accountRank,
 }: TitleOverlayProps) {
   return (
     <div className="pointer-events-none safe-hud fixed inset-0 z-20 flex flex-col justify-between overflow-y-auto p-5 sm:p-8 md:p-10">
@@ -29,7 +42,24 @@ export function TitleOverlay({
         }}
       />
 
-      <div className="h-2 sm:h-4 shrink-0" />
+      <div className="flex items-center justify-end shrink-0">
+        <button
+          type="button"
+          data-open-account="true"
+          onClick={onOpenAccount}
+          className="pointer-events-auto cursor-pointer flex min-h-[40px] items-center gap-2 rounded-lg border border-[#e6b85c]/55 bg-[#1e1710]/88 px-3 py-1.5 text-left transition-colors hover:border-[#fde047] hover:bg-[#332714]"
+        >
+          <AccountCrestIcon className="h-5 w-5 shrink-0" />
+          <div className="leading-tight">
+            <div className="max-w-[140px] truncate font-display text-base font-bold tracking-wide text-[#fff3cf]">
+              {accountLabel ?? 'Sign in'}
+            </div>
+            <div className="text-[10px] font-semibold text-[#d9ccb2]">
+              {accountRank ?? 'Save Progress'}
+            </div>
+          </div>
+        </button>
+      </div>
 
       {/* Centered crest lockup + Multiplayer & Solo CTAs */}
       <div className="pointer-events-auto mx-auto my-auto flex w-full max-w-[560px] flex-col items-center text-center animate-modal-in">

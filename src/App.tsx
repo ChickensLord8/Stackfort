@@ -1,11 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { GameEngine } from './core/engine';
+import {
+  auth,
+  ensurePlayerProfile,
+  savePlayerProfileProgress,
+} from './core/firebase';
 import { MpGameEngine, MpHudState } from './core/mpEngine';
-import { createInitialHudSnapshot, loadBestWave } from './core/state';
+import { createInitialHudSnapshot, loadBestWave, saveBestWave } from './core/state';
 import { GameRenderer } from './rendering/renderer';
 import { GameMode } from './shared/mpRules';
+import {
+  computeCommanderRank,
+  mergeMpMatchIntoProfile,
+  mergeSoloMatchIntoProfile,
+  type PlayerProfile,
+} from './shared/playerProfile';
 import type { FavoriteModeId } from './shared/survey';
 import { GamePhase, HudSnapshot } from './types';
+import { AccountModal } from './ui/AccountModal';
 import { HudOverlay } from './ui/HudOverlay';
 import { MpEndModal } from './ui/MpEndModal';
 import { MpHudOverlay } from './ui/MpHudOverlay';
@@ -20,6 +33,8 @@ function getInitialRoomFromUrl(): string {
   const params = new URLSearchParams(window.location.search);
   return params.get('room') ?? '';
 }
+
+const NAME_STORAGE_KEY = 'stackfort_player_name_v1';
 
 const INITIAL_MP_STATE: MpHudState = {
   connection: 'disconnected',
@@ -55,6 +70,20 @@ export default function App() {
   const [surveyOpen, setSurveyOpen] = useState(false);
   const [surveyDefaultMode, setSurveyDefaultMode] = useState<FavoriteModeId>('solo');
 
+  const [authUser, setAuthUser] = useState<User | null>(() => auth.currentUser);
+  const [playerProfile, setPlayerProfile] = useState<PlayerProfile | null>(null);
+  const [loadingProfile, setLoadingProfile] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+
+  const hudRef = useRef(hud);
+  hudRef.current = hud;
+  const playerProfileRef = useRef<PlayerProfile | null>(null);
+  playerProfileRef.current = playerProfile;
+  const soloRunSavedRef = useRef(false);
+  const savedMpMatchKeyRef = useRef<string | null>(null);
+  const appliedMapForUidRef = useRef<string | null>(null);
+
   const openSurvey = (preferredMode: FavoriteModeId = 'solo') => {
     setSurveyDefaultMode(preferredMode);
     setSurveyOpen(true);
@@ -75,6 +104,9 @@ export default function App() {
         sharedRendererRef.current,
       );
       soloEngineRef.current = engine;
+      if (playerProfileRef.current) {
+        engine.syncBestWave(playerProfileRef.current.bestWave);
+      }
       return () => {
         engine.dispose();
         soloEngineRef.current = null;
@@ -92,6 +124,146 @@ export default function App() {
       };
     }
   }, [mode]);
+
+  // Listen to Firebase Auth state once & auto-sync PlayerProfile on sign-in
+  useEffect(() => {
+    let active = true;
+    const unsub = onAuthStateChanged(auth, (nextUser) => {
+      if (!active) return;
+      setAuthUser(nextUser);
+      if (!nextUser) {
+        setPlayerProfile(null);
+        setLoadingProfile(false);
+        setSyncStatus('idle');
+        appliedMapForUidRef.current = null;
+        return;
+      }
+
+      setLoadingProfile(true);
+      setSyncStatus('saving');
+      void ensurePlayerProfile(nextUser, loadBestWave(), hudRef.current.mapId)
+        .then((loaded) => {
+          if (!active) return;
+          setPlayerProfile(loaded);
+          setSyncStatus('saved');
+          saveBestWave(loaded.bestWave);
+          soloEngineRef.current?.syncBestWave(loaded.bestWave);
+
+          try {
+            if (!window.localStorage.getItem(NAME_STORAGE_KEY)?.trim()) {
+              window.localStorage.setItem(NAME_STORAGE_KEY, loaded.displayName);
+            }
+          } catch {
+            // ignore storage errors
+          }
+
+          if (
+            appliedMapForUidRef.current !== nextUser.uid &&
+            hudRef.current.phase === GamePhase.Title
+          ) {
+            appliedMapForUidRef.current = nextUser.uid;
+            soloEngineRef.current?.setMap(loaded.preferredMapId);
+          }
+        })
+        .catch(() => {
+          if (!active) return;
+          setSyncStatus('error');
+        })
+        .finally(() => {
+          if (active) setLoadingProfile(false);
+        });
+    });
+
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, []);
+
+  // Auto-save completed Solo run once per match
+  useEffect(() => {
+    if (mode !== 'solo') return;
+    if (hud.phase === GamePhase.Playing || hud.phase === GamePhase.Title) {
+      soloRunSavedRef.current = false;
+      return;
+    }
+    if (
+      (hud.phase === GamePhase.Victory || hud.phase === GamePhase.GameOver) &&
+      !soloRunSavedRef.current &&
+      authUser &&
+      playerProfileRef.current
+    ) {
+      soloRunSavedRef.current = true;
+      const next = mergeSoloMatchIntoProfile(playerProfileRef.current, {
+        mapId: hud.mapId,
+        wave: hud.wave,
+        enemiesDefeated: hud.enemiesDefeated,
+        totalGoldEarned: hud.totalGoldEarned,
+        isVictory: hud.isVictory,
+      });
+      setPlayerProfile(next);
+      saveBestWave(next.bestWave);
+      soloEngineRef.current?.syncBestWave(next.bestWave);
+      setSyncStatus('saving');
+      void savePlayerProfileProgress(authUser.uid, next)
+        .then(() => setSyncStatus('saved'))
+        .catch(() => setSyncStatus('error'));
+    }
+  }, [
+    mode,
+    hud.phase,
+    hud.mapId,
+    hud.wave,
+    hud.enemiesDefeated,
+    hud.totalGoldEarned,
+    hud.isVictory,
+    authUser,
+  ]);
+
+  // Auto-save completed 1v1 Multiplayer match once per room matchNumber (skip spectators)
+  useEffect(() => {
+    if (mode !== 'multiplayer' || !mp.room || mp.room.phase !== 'ended') return;
+    if (mp.role !== 'defender' && mp.role !== 'attacker') return;
+    if (!authUser || !playerProfileRef.current) return;
+
+    const matchKey = `${mp.room.code}:${mp.room.matchNumber}`;
+    if (savedMpMatchKeyRef.current === matchKey) return;
+    savedMpMatchKeyRef.current = matchKey;
+
+    const next = mergeMpMatchIntoProfile(playerProfileRef.current, {
+      won: mp.room.winner === mp.role,
+    });
+    setPlayerProfile(next);
+    setSyncStatus('saving');
+    void savePlayerProfileProgress(authUser.uid, next)
+      .then(() => setSyncStatus('saved'))
+      .catch(() => setSyncStatus('error'));
+  }, [mode, mp.room, mp.role, authUser]);
+
+  const accountRankTitle = useMemo(() => {
+    if (!playerProfile) return null;
+    return computeCommanderRank(playerProfile).title;
+  }, [playerProfile]);
+
+  const accountLabel = authUser
+    ? playerProfile?.displayName || authUser.displayName?.split(' ')[0] || 'Commander'
+    : null;
+
+  const handleProfileUpdated = (next: PlayerProfile) => {
+    setPlayerProfile(next);
+    setSyncStatus('saved');
+    try {
+      window.localStorage.setItem(NAME_STORAGE_KEY, next.displayName);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handleProfileDeleted = () => {
+    setPlayerProfile(null);
+    setSyncStatus('idle');
+    appliedMapForUidRef.current = null;
+  };
 
   return (
     <main className="relative h-full w-full overflow-hidden bg-[#1d688b]">
@@ -111,6 +283,9 @@ export default function App() {
           mapId={hud.mapId}
           onSelectMap={(mapId) => soloEngineRef.current?.setMap(mapId)}
           onOpenSurvey={() => openSurvey('solo')}
+          onOpenAccount={() => setAccountOpen(true)}
+          accountLabel={accountLabel}
+          accountRank={accountRankTitle}
         />
       )}
 
@@ -149,6 +324,8 @@ export default function App() {
         <MpLobbyOverlay
           mp={mp}
           initialRoomCode={initialRoom}
+          defaultPlayerName={playerProfile?.displayName ?? ''}
+          defaultMapId={playerProfile?.preferredMapId ?? hud.mapId}
           onQuickMatch={(name, role, mapId) => mpEngineRef.current?.quickMatch(name, role, mapId)}
           onCreateRoom={(name, role, mapId) => mpEngineRef.current?.createRoom(name, role, mapId)}
           onJoinRoom={(code, name) => mpEngineRef.current?.joinRoom(code, name)}
@@ -197,6 +374,19 @@ export default function App() {
           }
         />
       )}
+
+      <AccountModal
+        open={accountOpen}
+        user={authUser}
+        profile={playerProfile}
+        loadingProfile={loadingProfile}
+        syncStatus={syncStatus}
+        localBestWave={hud.bestWave}
+        onClose={() => setAccountOpen(false)}
+        onProfileUpdated={handleProfileUpdated}
+        onProfileDeleted={handleProfileDeleted}
+        onApplyPreferredMap={(mapId) => soloEngineRef.current?.setMap(mapId)}
+      />
 
       <SurveyModal
         open={surveyOpen}

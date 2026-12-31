@@ -99,6 +99,79 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidMapCleared(maps) {
+      return maps is list
+        && maps.size() <= 3
+        && (maps.size() == 0 || maps[0] is string)
+        && maps.hasOnly(['valley', 'twin_pillars', 'canyon']);
+    }
+
+    function isValidPlayerProfile(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'displayName',
+          'preferredMapId',
+          'bestWave',
+          'soloWins',
+          'soloGames',
+          'totalKills',
+          'totalGoldEarned',
+          'mpWins',
+          'mpMatches',
+          'mapCleared',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'displayName',
+          'preferredMapId',
+          'bestWave',
+          'soloWins',
+          'soloGames',
+          'totalKills',
+          'totalGoldEarned',
+          'mpWins',
+          'mpMatches',
+          'mapCleared',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 28
+        && data.preferredMapId is string
+        && data.preferredMapId in ['valley', 'twin_pillars', 'canyon']
+        && data.bestWave is int
+        && data.bestWave >= 0
+        && data.bestWave <= 999
+        && data.soloWins is int
+        && data.soloWins >= 0
+        && data.soloWins <= 1000000
+        && data.soloGames is int
+        && data.soloGames >= 0
+        && data.soloGames <= 1000000
+        && data.soloWins <= data.soloGames
+        && data.totalKills is int
+        && data.totalKills >= 0
+        && data.totalKills <= 100000000
+        && data.totalGoldEarned is int
+        && data.totalGoldEarned >= 0
+        && data.totalGoldEarned <= 1000000000
+        && data.mpWins is int
+        && data.mpWins >= 0
+        && data.mpWins <= 1000000
+        && data.mpMatches is int
+        && data.mpMatches >= 0
+        && data.mpMatches <= 1000000
+        && data.mpWins <= data.mpMatches
+        && isValidMapCleared(data.mapCleared)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     match /surveyResponses/{responseId} {
       // Check owner/admin before reading existing().visibility so missing own-doc lookups never dereference null
       allow get: if isValidId(responseId) && (
@@ -146,6 +219,54 @@ service cloud.firestore {
       allow delete: if isVerified()
         && isValidId(responseId)
         && (isOwner(responseId) || isAdmin());
+    }
+
+    match /players/{userId} {
+      // Strictly owner-only get (no list rule to prevent user enumeration/scraping)
+      allow get: if isValidId(userId) && isOwner(userId);
+
+      // Create: verified owner initializes own account document with server timestamps
+      allow create: if isVerified()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidPlayerProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // Update: split into named preference vs progress actions; ownerId & createdAt remain immutable
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidPlayerProfile(incoming())
+        && isOwner(userId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'preferredMapId',
+            'updatedAt'
+          ])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'preferredMapId',
+            'bestWave',
+            'soloWins',
+            'soloGames',
+            'totalKills',
+            'totalGoldEarned',
+            'mpWins',
+            'mpMatches',
+            'mapCleared',
+            'updatedAt'
+          ])
+        );
+
+      // Delete: verified owner may delete their own saved progress at any time
+      allow delete: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId);
     }
   }
 }

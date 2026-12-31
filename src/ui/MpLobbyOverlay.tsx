@@ -23,6 +23,8 @@ import {
 interface MpLobbyOverlayProps {
   mp: MpHudState;
   initialRoomCode?: string;
+  defaultPlayerName?: string;
+  defaultMapId?: MapId;
   onQuickMatch: (name: string, role: PlayerRole | 'any', mapId: MapId) => void;
   onCreateRoom: (name: string, role: PlayerRole | 'any', mapId: MapId) => void;
   onJoinRoom: (code: string, name: string) => void;
@@ -56,6 +58,8 @@ function saveName(name: string): void {
 export function MpLobbyOverlay({
   mp,
   initialRoomCode = '',
+  defaultPlayerName = '',
+  defaultMapId = 'valley',
   onQuickMatch,
   onCreateRoom,
   onJoinRoom,
@@ -67,12 +71,18 @@ export function MpLobbyOverlay({
   onLeaveRoom,
   onBackToTitle,
 }: MpLobbyOverlayProps) {
-  const [name, setName] = useState<string>(() => loadSavedName());
+  const [name, setName] = useState<string>(() => loadSavedName() || defaultPlayerName);
   const [preferredRole, setPreferredRole] = useState<PlayerRole | 'any'>('any');
-  const [selectedMap, setSelectedMap] = useState<MapId>('valley');
+  const [selectedMap, setSelectedMap] = useState<MapId>(defaultMapId);
   const [joinCode, setJoinCode] = useState<string>(() => sanitizeRoomCode(initialRoomCode));
   const [copied, setCopied] = useState(false);
   const [showInviteFallback, setShowInviteFallback] = useState(false);
+
+  useEffect(() => {
+    if (!name.trim() && defaultPlayerName.trim()) {
+      setName(defaultPlayerName.trim());
+    }
+  }, [defaultPlayerName, name]);
 
   useEffect(() => {
     if (mp.room) return;

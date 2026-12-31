@@ -1,5 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {
+  computeCommanderRank,
+  createDefaultPlayerProfile,
+  mergeLocalBestWaveIntoProfile,
+  mergeMpMatchIntoProfile,
+  mergeSoloMatchIntoProfile,
+  PROFILE_NAME_MAX_LEN,
+  sanitizeMapCleared,
+  sanitizeProfileFields,
+  sanitizeProfileName,
+} from './shared/playerProfile';
 import { createMapById, createValleyMap } from './world/grid';
 import { cellKey, computeDistanceField, findPath, validateTowerPlacement } from './world/pathfinding';
 import {
@@ -402,4 +413,97 @@ test('survey draft sanitization and community aggregation enforce bounds accurat
   assert.equal(agg.modeCounts.attacker, 1);
 });
 
+test('player profile sanitization, win<=games invariants, merges, and rank progression', () => {
+  assert.equal(sanitizeProfileName('   Sir   Alden   '), 'Sir Alden');
+  assert.equal(sanitizeProfileName('   ', 'Knight'), 'Knight');
+  assert.equal(sanitizeProfileName('X'.repeat(80)).length, PROFILE_NAME_MAX_LEN);
+  assert.deepEqual(sanitizeMapCleared(['canyon', 'invalid', 'valley', 'canyon']), [
+    'valley',
+    'canyon',
+  ]);
+
+  const created = createDefaultPlayerProfile('uid_1', '  Mara  ', 7, 'twin_pillars', 1000);
+  assert.equal(created.displayName, 'Mara');
+  assert.equal(created.preferredMapId, 'twin_pillars');
+  assert.equal(created.bestWave, 7);
+  assert.equal(created.soloWins, 0);
+  assert.equal(created.soloGames, 0);
+
+  const clamped = sanitizeProfileFields({
+    ...created,
+    soloWins: 12,
+    soloGames: 4,
+    mpWins: 9,
+    mpMatches: 2,
+    bestWave: 1500,
+  });
+  assert.equal(clamped.soloWins, 4);
+  assert.equal(clamped.mpWins, 2);
+  assert.equal(clamped.bestWave, 999);
+
+  const mergedBest = mergeLocalBestWaveIntoProfile(created, 11);
+  assert.equal(mergedBest.changed, true);
+  assert.equal(mergedBest.merged.bestWave, 11);
+  const unchangedBest = mergeLocalBestWaveIntoProfile(mergedBest.merged, 5);
+  assert.equal(unchangedBest.changed, false);
+
+  const afterSoloLoss = mergeSoloMatchIntoProfile(
+    created,
+    { mapId: 'valley', wave: 9, enemiesDefeated: 42, totalGoldEarned: 850, isVictory: false },
+    2000,
+  );
+  assert.equal(afterSoloLoss.bestWave, 9);
+  assert.equal(afterSoloLoss.soloGames, 1);
+  assert.equal(afterSoloLoss.soloWins, 0);
+  assert.equal(afterSoloLoss.totalKills, 42);
+  assert.deepEqual(afterSoloLoss.mapCleared, []);
+
+  const afterSoloWin = mergeSoloMatchIntoProfile(
+    afterSoloLoss,
+    { mapId: 'valley', wave: 12, enemiesDefeated: 120, totalGoldEarned: 2400, isVictory: true },
+    3000,
+  );
+  assert.equal(afterSoloWin.bestWave, 12);
+  assert.equal(afterSoloWin.soloGames, 2);
+  assert.equal(afterSoloWin.soloWins, 1);
+  assert.equal(afterSoloWin.totalKills, 162);
+  assert.equal(afterSoloWin.totalGoldEarned, 3250);
+  assert.deepEqual(afterSoloWin.mapCleared, ['valley']);
+
+  const afterMpWin = mergeMpMatchIntoProfile(afterSoloWin, { won: true }, 4000);
+  assert.equal(afterMpWin.mpMatches, 1);
+  assert.equal(afterMpWin.mpWins, 1);
+
+  const recruit = computeCommanderRank({
+    bestWave: 0,
+    soloWins: 0,
+    soloGames: 0,
+    totalKills: 0,
+    totalGoldEarned: 0,
+    mpWins: 0,
+    mpMatches: 0,
+    mapCleared: [],
+  });
+  assert.equal(recruit.title, 'Recruit');
+  assert.equal(recruit.xp, 0);
+
+  const veteran = computeCommanderRank(afterMpWin);
+  assert.ok(veteran.xp > recruit.xp);
+  assert.ok(veteran.tierIndex >= 2);
+  assert.ok(veteran.progressPct >= 0 && veteran.progressPct <= 100);
+
+  const maxRank = computeCommanderRank({
+    bestWave: 25,
+    soloWins: 10,
+    soloGames: 15,
+    totalKills: 1500,
+    totalGoldEarned: 25000,
+    mpWins: 8,
+    mpMatches: 10,
+    mapCleared: ['valley', 'twin_pillars', 'canyon'],
+  });
+  assert.equal(maxRank.title, 'Grand Sovereign');
+  assert.equal(maxRank.nextTierXp, null);
+  assert.equal(maxRank.progressPct, 100);
+});
 
