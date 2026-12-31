@@ -1,5 +1,6 @@
 import { TOWER_DEFS, TOWER_ORDER } from '../entities/towers';
 import { HudSnapshot, TargetingMode, TowerType } from '../types';
+import { getActLabel } from '../world/waves';
 import {
   AutoWaveIcon,
   CloseIcon,
@@ -240,20 +241,22 @@ export function HudOverlay({
         </div>
       </div>
 
-      {/* Next-wave preview readout between waves */}
+      {/* Next-wave preview tucked in legible dark ribbon */}
       {waveReady && hud.nextWaveSummary && (
         <div className="pointer-events-none mx-auto mt-1.5 max-w-[96vw] text-center animate-toast-in">
           <div
-            className={`inline-flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-[11px] sm:text-xs font-semibold tracking-wide hud-stroke tabular-nums ${
-              hud.nextWaveIsBoss ? 'text-[#fde047]' : 'text-[#f2e8cf]/92'
+            className={`ribbon-dark inline-flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 rounded-lg px-3 py-1 text-[11px] sm:text-xs font-semibold tabular-nums ${
+              hud.nextWaveIsBoss ? 'text-[#fde047] border-[#e879f9]/55' : 'text-[#f2e8cf]'
             }`}
           >
             <span className="font-bold">
-              {hud.nextWaveIsBoss ? `BOSS Wave ${hud.wave + 1}` : `Next · Wave ${hud.wave + 1}`}
+              {hud.nextWaveIsBoss
+                ? `Boss · Wave ${hud.wave + 1}`
+                : `${getActLabel(hud.wave + 1)} · Wave ${hud.wave + 1}`}
             </span>
-            <span aria-hidden="true" className="opacity-60">·</span>
+            <span aria-hidden="true" className="opacity-45">·</span>
             <span>{hud.nextWaveTitle}</span>
-            <span aria-hidden="true" className="opacity-60">·</span>
+            <span aria-hidden="true" className="opacity-45">·</span>
             <span className={hud.nextWaveIsBoss ? 'text-[#f5d0fe]' : 'text-[#fde68a]'}>
               {hud.nextWaveSummary}
             </span>
@@ -263,16 +266,16 @@ export function HudOverlay({
 
       <div className="flex-1" />
 
-      {/* Transient non-blocking toast message tucked above the tower dock */}
+      {/* Transient non-blocking guidance/status message */}
       {hud.toast && (
-        <div role="status" aria-live="polite" className="mx-auto mb-1.5 pointer-events-none animate-toast-in">
+        <div role="status" aria-live="polite" className="mx-auto mb-2 pointer-events-none animate-toast-in">
           <div
-            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold tracking-wide shadow-lg border ${
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold tracking-wide shadow-md border ${
               hud.toastTone === 'warn'
-                ? 'bg-[#4f1f1d]/96 border-[#e36860] text-[#ffe1df]'
+                ? 'bg-[#4f1f1d]/95 border-[#e36860]/80 text-[#ffe1df]'
                 : hud.toastTone === 'good'
-                  ? 'bg-[#1d3f26]/96 border-[#5ec276] text-[#e1ffea]'
-                  : 'bg-[#241f18]/96 border-[#a68656] text-[#f5e6bf]'
+                  ? 'bg-[#1d3f26]/95 border-[#5ec276]/75 text-[#e1ffea]'
+                  : 'ribbon-dark text-[#f5e8c8]'
             }`}
           >
             {hud.toast}
@@ -309,23 +312,23 @@ export function HudOverlay({
                   e.currentTarget.blur();
                   onSelectBuildTower(type);
                 }}
-                className={`cursor-pointer relative flex min-h-[50px] flex-col sm:flex-row items-center justify-center sm:justify-start gap-1 sm:gap-2 rounded-lg px-2 sm:px-3 py-1.5 transition-all duration-150 shrink-0 ${
+                className={`cursor-pointer relative flex min-h-[52px] flex-col sm:flex-row items-center justify-center sm:justify-start gap-1 sm:gap-2.5 rounded-lg px-2 sm:px-3.5 py-1.5 transition-all duration-150 shrink-0 ${
                   selected
-                    ? 'bg-gradient-to-b from-[#52432d] to-[#3a3020] border-[1.5px] border-[#f2c155] -translate-y-0.5 shadow-[0_3px_10px_rgba(242,193,85,0.28)]'
+                    ? 'bg-gradient-to-b from-[#59462a] to-[#3c2f1c] border border-[#f2c155] -translate-y-0.5 shadow-[inset_0_1px_0_rgba(255,238,184,0.4)]'
                     : affordable
-                      ? 'bg-[#2a231b] border border-[#7c6544]/55 hover:bg-[#383026] hover:border-[#c9a15d]'
-                      : 'bg-[#221d18] border border-[#4a3f30]/45 opacity-55'
+                      ? 'bg-[#262019] border border-[#7c6544]/40 hover:bg-[#332b21] hover:border-[#c9a15d]/80'
+                      : 'bg-[#1f1b16] border border-[#4a3f30]/35 opacity-55'
                 }`}
                 title={`${def.name} (${def.hotkey}) — ${def.role}`}
               >
                 <span
-                  className={`keycap hidden sm:inline absolute left-1 top-1 rounded px-1 py-px text-[9px] font-bold leading-none ${
-                    selected ? 'text-[#fde07a] border-[#e6b85c]/60' : 'text-[#c7b99e]'
+                  className={`keycap hidden sm:inline absolute left-1.5 top-1.5 rounded px-1 py-px text-[9px] font-bold leading-none ${
+                    selected ? 'text-[#fde07a] border-[#e6b85c]/65' : 'text-[#c7b99e]'
                   }`}
                 >
                   {def.hotkey}
                 </span>
-                <TowerIcon type={type} className="w-8 h-8 sm:w-10 sm:h-10 shrink-0 sm:ml-1" />
+                <TowerIcon type={type} className="w-8 h-8 sm:w-10 sm:h-10 shrink-0 sm:ml-2" />
                 <div className="flex flex-col items-center sm:items-start leading-tight sm:text-left">
                   <div className="flex items-baseline gap-1 sm:gap-1.5">
                     <span className="font-display text-sm sm:text-base font-bold tracking-wide text-[#f8f0dc] whitespace-nowrap">
@@ -445,7 +448,7 @@ export function HudOverlay({
               </div>
 
               {/* Targeting Priority */}
-              <div className="mt-2.5 grid grid-cols-3 gap-1 rounded-lg bg-[#16120d] p-0.5 border border-[#735d3f]/30">
+              <div className="segmented-track mt-2.5 grid grid-cols-3 gap-0.5">
                 {TARGETING_OPTIONS.map((opt) => (
                   <button
                     key={opt.mode}
@@ -455,10 +458,8 @@ export function HudOverlay({
                       e.currentTarget.blur();
                       onSetTargeting(opt.mode);
                     }}
-                    className={`cursor-pointer flex min-h-[32px] items-center justify-center gap-1 rounded-md py-1 text-[11px] font-semibold transition-colors whitespace-nowrap ${
-                      st.targeting === opt.mode
-                        ? 'bg-[#c9922b] text-[#1c150c] font-bold'
-                        : 'text-[#cbbfa6] hover:bg-[#2f2820]'
+                    className={`segmented-tab cursor-pointer flex min-h-[32px] items-center justify-center gap-1 py-1 text-[11px] font-semibold whitespace-nowrap ${
+                      st.targeting === opt.mode ? 'segmented-tab-active font-bold' : ''
                     }`}
                   >
                     <TargetModeIcon mode={opt.mode} className="w-3 h-3 shrink-0" />
@@ -514,8 +515,8 @@ export function HudOverlay({
         </div>
       </div>
 
-      <div className="pointer-events-none hidden md:block text-center text-[10px] font-medium tracking-wide text-[#efe4cb]/70 hud-stroke mt-1">
-        1–3 Towers · Space Send Wave · F Speed · U Upgrade · X Sell · Esc Cancel
+      <div className="pointer-events-none hidden md:block text-center text-[11px] font-medium text-[#f2e8cf]/80 hud-stroke mt-1.5">
+        Space Next Wave · F Speed · U Upgrade · X Sell · P Pause
       </div>
     </div>
   );

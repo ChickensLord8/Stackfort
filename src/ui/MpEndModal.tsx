@@ -51,8 +51,8 @@ export function MpEndModal({ mp, onRematch, onLeave, onOpenSurvey }: MpEndModalP
 
   return (
     <div className="safe-hud fixed inset-0 z-30 flex items-center justify-center overflow-y-auto bg-[#0c1410]/70 p-4">
-      <div className="panel-wood my-auto max-h-[92vh] w-full max-w-[448px] overflow-y-auto rounded-xl p-5 sm:p-6 text-center animate-modal-in">
-        <div className="mx-auto mb-2.5 flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#e6b85c]/65 bg-[#1b1610] shadow-inner">
+      <div className="panel-wood my-auto max-h-[92vh] w-full max-w-[448px] overflow-y-auto rounded-[14px] p-5 sm:p-6 text-center animate-modal-in">
+        <div className="mx-auto mb-2.5 flex h-16 w-16 items-center justify-center rounded-full border border-[#e6b85c]/55 bg-[#18130e]">
           {won || (isSpectator && mp.room.winner === 'defender') ? (
             <CrownIcon className="w-10 h-10" />
           ) : mp.room.winner === 'defender' ? (
@@ -99,7 +99,7 @@ export function MpEndModal({ mp, onRematch, onLeave, onOpenSurvey }: MpEndModalP
         </div>
 
         {stats && (
-          <div className="mt-3.5 grid grid-cols-3 gap-x-2 gap-y-3 border-y border-[#a68656]/30 py-4 text-center tabular-nums">
+          <div className="mt-3.5 grid grid-cols-3 gap-x-2 gap-y-3 border-y divider-brass py-4 text-center tabular-nums">
             <div>
               <div className="text-[11px] font-medium text-[#b8aa90]">Lives Left</div>
               <div className="font-display text-2xl font-bold text-[#f8f0dc]">{mp.match?.lives ?? 0}</div>
@@ -211,10 +211,10 @@ export function MpEndModal({ mp, onRematch, onLeave, onOpenSurvey }: MpEndModalP
         <button
           type="button"
           onClick={onOpenSurvey}
-          className="mt-3.5 cursor-pointer flex w-full min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-[#e6b85c]/45 bg-[#201911]/85 py-1.5 text-xs font-bold text-[#f7e2a8] transition-colors hover:border-[#fde047] hover:bg-[#3a2c16]"
+          className="btn-ghost mt-3 cursor-pointer flex w-full min-h-[38px] items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-[#f2dfb0]"
         >
           <ScrollVoteIcon className="w-4 h-4 shrink-0" />
-          <span>What should we add next? Vote</span>
+          <span className="underline-offset-4 hover:underline">Vote on what we add next</span>
         </button>
       </div>
     </div>

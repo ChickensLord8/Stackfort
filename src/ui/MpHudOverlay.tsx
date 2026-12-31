@@ -13,6 +13,7 @@ import {
   MP_UNIT_CARDS,
   MP_UNIT_ORDER,
   MpEmoteId,
+  MpUnitType,
 } from '../shared/mpRules';
 import { EnemyType, TargetingMode, TowerType } from '../types';
 import {
@@ -46,7 +47,7 @@ interface MpHudOverlayProps {
   onUpgradeTower: () => void;
   onSellTower: () => void;
   onCloseInspector: () => void;
-  onSendUnit: (type: EnemyType) => void;
+  onSendUnit: (type: MpUnitType) => void;
   onTriggerHaste: () => void;
   onSendEmote: (emote: MpEmoteId) => void;
   onToggleMute: () => void;
@@ -373,14 +374,14 @@ export function MpHudOverlay({
 
       {/* Transient live toast */}
       {mp.toast && (
-        <div role="status" aria-live="polite" className="mx-auto mb-1.5 pointer-events-none animate-toast-in">
+        <div role="status" aria-live="polite" className="mx-auto mb-2 pointer-events-none animate-toast-in">
           <div
-            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold tracking-wide shadow-lg border ${
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold tracking-wide shadow-md border ${
               mp.toastTone === 'warn'
-                ? 'bg-[#4f1f1d]/96 border-[#e36860] text-[#ffe1df]'
+                ? 'bg-[#4f1f1d]/95 border-[#e36860]/80 text-[#ffe1df]'
                 : mp.toastTone === 'good'
-                  ? 'bg-[#1d3f26]/96 border-[#5ec276] text-[#e1ffea]'
-                  : 'bg-[#241f18]/96 border-[#a68656] text-[#f5e6bf]'
+                  ? 'bg-[#1d3f26]/95 border-[#5ec276]/75 text-[#e1ffea]'
+                  : 'ribbon-dark text-[#f5e8c8]'
             }`}
           >
             {mp.toast}
@@ -793,7 +794,7 @@ export function MpHudOverlay({
 
               {!mp.selectedTowerReadOnly && (
                 <>
-                  <div className="mt-2.5 grid grid-cols-3 gap-1 rounded-lg bg-[#16120d] p-0.5 border border-[#735d3f]/30">
+                  <div className="segmented-track mt-2.5 grid grid-cols-3 gap-0.5">
                     {TARGETING_OPTIONS.map((opt) => (
                       <button
                         key={opt.mode}
@@ -803,10 +804,8 @@ export function MpHudOverlay({
                           e.currentTarget.blur();
                           onSetTargeting(opt.mode);
                         }}
-                        className={`cursor-pointer flex min-h-[32px] items-center justify-center gap-1 rounded-md py-1 text-[11px] font-bold transition-colors whitespace-nowrap ${
-                          st.targeting === opt.mode
-                            ? 'bg-[#c9922b] text-[#1c150c]'
-                            : 'text-[#cbbfa6] hover:bg-[#2f2820]'
+                        className={`segmented-tab cursor-pointer flex min-h-[32px] items-center justify-center gap-1 py-1 text-[11px] font-semibold whitespace-nowrap ${
+                          st.targeting === opt.mode ? 'segmented-tab-active font-bold' : ''
                         }`}
                       >
                         <TargetModeIcon mode={opt.mode} className="w-3 h-3 shrink-0" />

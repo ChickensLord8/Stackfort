@@ -1,4 +1,10 @@
-import { applySlowDebuff, calculateMitigatedDamage, ENEMY_DEFS, getEffectiveEnemySpeed } from '../entities/enemies';
+import {
+  applySlowDebuff,
+  calculateMitigatedDamage,
+  ENEMY_DEFS,
+  getEffectiveEnemySpeed,
+  isBossEnemy,
+} from '../entities/enemies';
 import { createProjectile } from '../entities/projectiles';
 import {
   canUpgradeTower,
@@ -32,6 +38,7 @@ import { cellKey, computeDistanceField, findPath, PlacementCheckResult, validate
 import {
   buildSpawnSchedule,
   calculateEarlySendBonus,
+  formatWaveSummary,
   getEnemyHpScale,
   getWaveDefinition,
   SpawnEvent,
@@ -316,12 +323,17 @@ export class GameEngine {
     this.waveElapsed = 0;
     this.spawnQueue = buildSpawnSchedule(def);
     this.waveTotalEnemies = this.spawnQueue.length;
-    const hasBoss = def.groups.some((g) => g.type === EnemyType.Boss);
+    const hasTitan = def.groups.some((g) => g.type === EnemyType.Titan);
+    const hasBoss = def.groups.some((g) => isBossEnemy(g.type));
     this.sound.playWaveHorn();
     this.showToast(
-      hasBoss ? `BOSS Wave ${def.waveNumber}: ${def.title}!` : `Wave ${def.waveNumber}: ${def.title}`,
+      hasTitan
+        ? `COLOSSUS Wave ${def.waveNumber}: ${def.title}!`
+        : hasBoss
+          ? `BOSS Wave ${def.waveNumber}: ${def.title}!`
+          : `Wave ${def.waveNumber}: ${def.title}`,
       hasBoss ? 'warn' : 'info',
-      hasBoss ? 3.2 : 2.6,
+      hasBoss ? 3.4 : 2.6,
     );
     this.hudDirty = true;
     this.pushHudSnapshot(true);
@@ -760,6 +772,7 @@ export class GameEngine {
       slowTimer: 0,
       slowFactor: 0,
       slowResist: def.slowResist,
+      healTimer: def.healInterval ? def.healInterval * 0.65 : undefined,
       hitFlash: 0,
       walkPhase: Math.random() * Math.PI * 2,
       squash: 0,
@@ -793,6 +806,35 @@ export class GameEngine {
       if (e.slowTimer > 0) {
         e.slowTimer = Math.max(0, e.slowTimer - dt);
         if (e.slowTimer <= 0) e.slowFactor = 0;
+      }
+
+      // Runepriest Shaman periodic healing pulse for wounded nearby allies
+      if (e.type === EnemyType.Shaman && e.healTimer !== undefined) {
+        e.healTimer -= dt;
+        if (e.healTimer <= 0) {
+          const def = ENEMY_DEFS[EnemyType.Shaman];
+          const radiusPx = (def.healRadius ?? 1.9) * TILE_SIZE;
+          const radiusSq = radiusPx * radiusPx;
+          const ratio = def.healRatio ?? 0.085;
+          let healedAny = false;
+          for (let j = 0; j < this.enemies.length; j++) {
+            const ally = this.enemies[j];
+            if (ally.dead || ally.reachedBase || ally.hp >= ally.maxHp) continue;
+            const dx = ally.x - e.x;
+            const dy = ally.y - e.y;
+            if (dx * dx + dy * dy <= radiusSq) {
+              ally.hp = Math.min(ally.maxHp, ally.hp + ally.maxHp * ratio);
+              healedAny = true;
+            }
+          }
+          if (healedAny) {
+            this.particles.spawnShockwave(e.x, e.y, radiusPx * 0.72, '#34d399', 0.42);
+            this.particles.burst(e.x, e.y, 18, 6, ['#6ee7b7', '#34d399', '#d1fae5'], 52, 85, 3);
+            e.healTimer = def.healInterval ?? 2.4;
+          } else {
+            e.healTimer = 0.45;
+          }
+        }
       }
 
       const speedPx = getEffectiveEnemySpeed(e) * TILE_SIZE;
@@ -1027,24 +1069,35 @@ export class GameEngine {
       this.totalGoldEarned += enemy.reward;
       this.enemiesDefeated++;
 
-      const isBoss = enemy.type === EnemyType.Boss;
+      const isTitan = enemy.type === EnemyType.Titan;
+      const isBoss = isBossEnemy(enemy.type);
       this.sound.playEnemyKill(isBoss);
       this.particles.burst(
         enemy.x,
         enemy.y,
         12,
-        isBoss ? 32 : 12,
-        isBoss ? ['#fde047', '#fb923c', '#e879f9', '#f8fafc'] : ['#f87171', '#fca5a5', '#fde047'],
-        isBoss ? 175 : 95,
+        isTitan ? 44 : isBoss ? 32 : 12,
+        isTitan
+          ? ['#fef08a', '#f97316', '#ef4444', '#f8fafc']
+          : isBoss
+            ? ['#fde047', '#fb923c', '#e879f9', '#f8fafc']
+            : ['#f87171', '#fca5a5', '#fde047'],
+        isTitan ? 210 : isBoss ? 175 : 95,
         210,
-        isBoss ? 5.5 : 3.5,
+        isTitan ? 6.5 : isBoss ? 5.5 : 3.5,
       );
-      this.particles.spawnPopup(enemy.x, enemy.y - 6, `+${enemy.reward}g`, '#fde047', isBoss ? 1.35 : 0.96);
+      this.particles.spawnPopup(
+        enemy.x,
+        enemy.y - 6,
+        `+${enemy.reward}g`,
+        '#fde047',
+        isTitan ? 1.55 : isBoss ? 1.35 : 0.96,
+      );
 
       if (isBoss) {
-        this.hitstopTimer = Math.max(this.hitstopTimer, 0.065);
-        this.trauma = Math.min(1, this.trauma + 0.55);
-        this.particles.spawnShockwave(enemy.x, enemy.y, 78, '#fde047', 0.45);
+        this.hitstopTimer = Math.max(this.hitstopTimer, isTitan ? 0.085 : 0.065);
+        this.trauma = Math.min(1, this.trauma + (isTitan ? 0.72 : 0.55));
+        this.particles.spawnShockwave(enemy.x, enemy.y, isTitan ? 105 : 78, isTitan ? '#fb923c' : '#fde047', 0.52);
       }
       this.hudDirty = true;
     }
@@ -1147,22 +1200,8 @@ export class GameEngine {
     let nextWaveIsBoss = false;
     if (nextDef) {
       nextWaveTitle = nextDef.title;
-      const counts: Record<EnemyType, number> = {
-        [EnemyType.Swarmer]: 0,
-        [EnemyType.Raider]: 0,
-        [EnemyType.Tank]: 0,
-        [EnemyType.Boss]: 0,
-      };
-      for (const g of nextDef.groups) {
-        counts[g.type] += g.count;
-      }
-      nextWaveIsBoss = counts[EnemyType.Boss] > 0;
-      const parts: string[] = [];
-      if (counts[EnemyType.Boss] > 0) parts.push(`${counts[EnemyType.Boss]}× Boss`);
-      if (counts[EnemyType.Tank] > 0) parts.push(`${counts[EnemyType.Tank]}× Tank`);
-      if (counts[EnemyType.Raider] > 0) parts.push(`${counts[EnemyType.Raider]}× Raider`);
-      if (counts[EnemyType.Swarmer] > 0) parts.push(`${counts[EnemyType.Swarmer]}× Swarm`);
-      nextWaveSummary = parts.join(' · ');
+      nextWaveIsBoss = nextDef.groups.some((g) => isBossEnemy(g.type));
+      nextWaveSummary = formatWaveSummary(nextDef);
     }
 
     this.onHudUpdate({

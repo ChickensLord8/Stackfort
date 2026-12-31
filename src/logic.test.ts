@@ -16,6 +16,8 @@ import { cellKey, computeDistanceField, findPath, validateTowerPlacement } from 
 import {
   buildSpawnSchedule,
   calculateEarlySendBonus,
+  formatWaveSummary,
+  getActLabel,
   getEnemyHpScale,
   getTotalWaveEnemies,
   getWaveDefinition,
@@ -32,7 +34,9 @@ import {
 import {
   applySlowDebuff,
   calculateMitigatedDamage,
+  ENEMY_DEFS,
   getEffectiveEnemySpeed,
+  isBossEnemy,
 } from './entities/enemies';
 import {
   ARENA_MAP_ORDER,
@@ -230,12 +234,51 @@ test('armor mitigation keeps at least 20% damage floor and slow debuff respects 
   assert.ok(getEffectiveEnemySpeed(boss) > getEffectiveEnemySpeed(enemy));
 });
 
-test('wave schedule and early-send gold bonus scale correctly', () => {
-  assert.equal(WAVES.length, 10);
-  const w1 = getWaveDefinition(1)!;
-  const schedule = buildSpawnSchedule(w1);
-  assert.equal(schedule.length, getTotalWaveEnemies(w1));
-  assert.ok(getEnemyHpScale(10) > getEnemyHpScale(1));
+test('25-wave campaign covers all 8 enemies with overlapping sorted spawn schedules', () => {
+  assert.equal(WAVES.length, 25);
+
+  const seenTypes = new Set<EnemyType>();
+  let prevScale = 0;
+  for (let i = 1; i <= WAVES.length; i++) {
+    const def = getWaveDefinition(i)!;
+    assert.equal(def.waveNumber, i);
+    const schedule = buildSpawnSchedule(def);
+    assert.equal(schedule.length, getTotalWaveEnemies(def));
+    assert.ok(schedule.length > 0);
+    // Ensure spawn events are sorted monotonically by timeOffset even when overlapping
+    for (let j = 1; j < schedule.length; j++) {
+      assert.ok(
+        schedule[j].timeOffset >= schedule[j - 1].timeOffset,
+        `Wave ${i} schedule not sorted at index ${j}`,
+      );
+    }
+    for (const ev of schedule) {
+      seenTypes.add(ev.type);
+    }
+    assert.ok(formatWaveSummary(def).length > 0);
+
+    const scale = getEnemyHpScale(i);
+    assert.ok(scale > prevScale, `HP scale should increase at wave ${i}`);
+    prevScale = scale;
+  }
+
+  // Every single enemy archetype defined in ENEMY_DEFS should appear in the campaign
+  for (const type of Object.values(EnemyType)) {
+    assert.ok(ENEMY_DEFS[type], `Missing ENEMY_DEFS entry for ${type}`);
+    assert.ok(seenTypes.has(type), `Enemy type ${type} never spawned in 25-wave campaign`);
+  }
+
+  assert.equal(isBossEnemy(EnemyType.Boss), true);
+  assert.equal(isBossEnemy(EnemyType.Titan), true);
+  assert.equal(isBossEnemy(EnemyType.Tank), false);
+  assert.equal(getActLabel(1), 'Act I');
+  assert.equal(getActLabel(10), 'Act II');
+  assert.equal(getActLabel(15), 'Act III');
+  assert.equal(getActLabel(25), 'Act IV');
+
+  const w25 = getWaveDefinition(25)!;
+  assert.ok(formatWaveSummary(w25).includes('Titan'));
+  assert.ok(formatWaveSummary(w25).includes('Boss'));
 
   assert.equal(calculateEarlySendBonus(0, 16, 2), 0);
   assert.ok(calculateEarlySendBonus(16, 16, 2) > calculateEarlySendBonus(8, 16, 2));

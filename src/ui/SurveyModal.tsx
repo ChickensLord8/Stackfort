@@ -302,12 +302,12 @@ export function SurveyModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="panel-wood relative my-auto flex max-h-[92vh] w-full max-w-[660px] flex-col overflow-hidden rounded-2xl animate-modal-in">
+      <div className="panel-wood relative my-auto flex max-h-[92vh] w-full max-w-[650px] flex-col overflow-hidden rounded-[14px] animate-modal-in">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-[#a68656]/35 bg-[#1b150f]/80 px-5 py-4">
+        <div className="flex items-start justify-between gap-3 border-b divider-brass bg-[#1b150f]/75 px-5 py-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#e6b85c]/55 bg-[#2d2214]">
-              <ScrollVoteIcon className="h-7 w-7" />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#e6b85c]/45 bg-[#2a2013]">
+              <ScrollVoteIcon className="h-6 w-6" />
             </div>
             <div>
               <h2
@@ -317,7 +317,7 @@ export function SurveyModal({
                 Shape Stackfort
               </h2>
               <p className="mt-1 text-xs sm:text-sm font-medium text-[#cbbfa6]">
-                Vote on what we build next &amp; drop your wildest ideas
+                Vote on what we build next &amp; share your favorite ideas
               </p>
             </div>
           </div>
@@ -325,25 +325,23 @@ export function SurveyModal({
             type="button"
             aria-label="Close survey"
             onClick={onClose}
-            className="btn-slate cursor-pointer flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#e6d7b8]"
+            className="btn-ghost cursor-pointer flex h-9 w-9 shrink-0 items-center justify-center text-[#dfd2b6]"
           >
             <CloseIcon className="h-4 w-4" />
           </button>
         </div>
 
         {/* Mode Switch Tabs */}
-        <div className="flex items-center justify-between gap-2 border-b border-[#a68656]/25 bg-[#221a12] px-5 py-2.5">
-          <div className="flex gap-1.5" role="tablist" aria-label="Survey views">
+        <div className="flex items-center justify-between gap-2 border-b divider-brass bg-[#211a12]/80 px-5 py-2.5">
+          <div className="segmented-track flex gap-0.5" role="tablist" aria-label="Survey views">
             <button
               type="button"
               role="tab"
               aria-selected={tab === 'vote'}
               data-survey-tab="vote"
               onClick={() => setTab('vote')}
-              className={`cursor-pointer rounded-md px-3.5 py-1.5 font-display text-base font-bold tracking-wide transition-colors ${
-                tab === 'vote'
-                  ? 'border border-[#f2c155] bg-[#4a3714] text-[#fff3c4]'
-                  : 'border border-transparent text-[#cbbfa6] hover:bg-[#31261a] hover:text-[#f8ecd0]'
+              className={`segmented-tab cursor-pointer px-3.5 py-1.5 font-display text-[15px] font-bold tracking-wide whitespace-nowrap ${
+                tab === 'vote' ? 'segmented-tab-active' : ''
               }`}
             >
               {hasExistingVote ? 'Edit My Vote' : 'Cast Vote'}
@@ -354,10 +352,8 @@ export function SurveyModal({
               aria-selected={tab === 'results'}
               data-survey-tab="results"
               onClick={() => setTab('results')}
-              className={`cursor-pointer rounded-md px-3.5 py-1.5 font-display text-base font-bold tracking-wide transition-colors ${
-                tab === 'results'
-                  ? 'border border-[#f2c155] bg-[#4a3714] text-[#fff3c4]'
-                  : 'border border-transparent text-[#cbbfa6] hover:bg-[#31261a] hover:text-[#f8ecd0]'
+              className={`segmented-tab cursor-pointer px-3.5 py-1.5 font-display text-[15px] font-bold tracking-wide whitespace-nowrap ${
+                tab === 'results' ? 'segmented-tab-active' : ''
               }`}
             >
               Live Results

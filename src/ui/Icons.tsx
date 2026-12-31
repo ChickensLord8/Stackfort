@@ -406,6 +406,71 @@ export function EnemyUnitIcon({ type, className = 'w-9 h-9' }: { type: string; c
       </svg>
     );
   }
+  if (type === 'sprinter') {
+    return (
+      <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
+        <ellipse cx="20" cy="33" rx="11" ry="3.4" fill="#061f18" opacity="0.54" />
+        {/* Trailing emerald scarf */}
+        <path d="M16 17L5 14l4 6-3 3 10-1z" fill="#10b981" stroke="#062c22" strokeWidth="1.5" strokeLinejoin="round" />
+        {/* Hooded runner body */}
+        <path d="M13 30c0-8 4-14 8.5-14s8.5 6 8.5 14z" fill="#047857" stroke="#062c22" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M21 8c-4.5 1-8 5-8 10h16c0-5-3.5-9-8-10z" fill="#10b981" stroke="#062c22" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M17.5 14h8" stroke="#fde047" strokeWidth="2.5" strokeLinecap="round" />
+        <circle cx="24" cy="14" r="1" fill="#062c22" />
+      </svg>
+    );
+  }
+  if (type === 'brute') {
+    return (
+      <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
+        <ellipse cx="20" cy="33.5" rx="13" ry="3.8" fill="#1c0d04" opacity="0.58" />
+        {/* Broad bronze armored torso */}
+        <rect x="9" y="14" width="21" height="17.5" rx="5" fill="#b45309" stroke="#2c1204" strokeWidth="1.8" />
+        {/* Horned helm */}
+        <path d="M12 11L7 6l7 2M28 11l5-5-7 2" fill="#fef3c7" stroke="#2c1204" strokeWidth="1.3" strokeLinejoin="round" />
+        <circle cx="19.5" cy="12.5" r="6.2" fill="#d97706" stroke="#2c1204" strokeWidth="1.8" />
+        <rect x="14.8" y="11.4" width="9.4" height="2.6" rx="1" fill="#2c1204" />
+        <circle cx="17.5" cy="12.7" r="1" fill="#fef08a" />
+        <circle cx="21.5" cy="12.7" r="1" fill="#fef08a" />
+        {/* Spiked bronze round shield */}
+        <circle cx="28" cy="24" r="7.5" fill="#f59e0b" stroke="#2c1204" strokeWidth="1.7" />
+        <circle cx="28" cy="24" r="2.2" fill="#e2e8f0" stroke="#2c1204" strokeWidth="1" />
+      </svg>
+    );
+  }
+  if (type === 'shaman') {
+    return (
+      <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
+        <ellipse cx="19" cy="33.5" rx="11.5" ry="3.4" fill="#062120" opacity="0.54" />
+        {/* Teal hooded robe */}
+        <path d="M10 31l4-16c2-5 8-5 10 0l4 16z" fill="#0f766e" stroke="#062624" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M19 6l-6 11h12z" fill="#14b8a6" stroke="#062624" strokeWidth="1.7" strokeLinejoin="round" />
+        <circle cx="17" cy="15.5" r="1.2" fill="#6ee7b7" />
+        <circle cx="21" cy="15.5" r="1.2" fill="#6ee7b7" />
+        {/* Glowing rune orb staff */}
+        <path d="M30 14v18" stroke="#713f12" strokeWidth="2.4" strokeLinecap="round" />
+        <circle cx="30" cy="11.5" r="4.8" fill="#34d399" stroke="#fde047" strokeWidth="1.6" />
+        <circle cx="29" cy="10.2" r="1.5" fill="#ecfdf5" />
+      </svg>
+    );
+  }
+  if (type === 'titan') {
+    return (
+      <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
+        <ellipse cx="20" cy="34.5" rx="16" ry="4.2" fill="#140906" opacity="0.68" />
+        {/* Solar halo crown & sweeping horns */}
+        <circle cx="20" cy="12" r="7.5" fill="none" stroke="#fde047" strokeWidth="1.8" strokeDasharray="3 2" />
+        <path d="M9.5 14L2.5 4.5l10 5.5M30.5 14l7-9.5-10 5.5" fill="#f59e0b" stroke="#2c1204" strokeWidth="1.7" strokeLinejoin="round" />
+        {/* Obsidian titan chassis */}
+        <rect x="6" y="13" width="28" height="20" rx="5.5" fill="#292524" stroke="#0f0c0b" strokeWidth="2" />
+        {/* Molten furnace core & eyes */}
+        <circle cx="20" cy="26" r="4.6" fill="#ea580c" stroke="#431407" strokeWidth="1.4" />
+        <circle cx="20" cy="26" r="2.2" fill="#fef08a" />
+        <polygon points="11.5,18.5 17,20.2 15.2,22.4 11.5,20.8" fill="#fde047" />
+        <polygon points="28.5,18.5 23,20.2 24.8,22.4 28.5,20.8" fill="#fde047" />
+      </svg>
+    );
+  }
   return (
     <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
       <ellipse cx="20" cy="34" rx="14.5" ry="4" fill="#160710" opacity="0.62" />

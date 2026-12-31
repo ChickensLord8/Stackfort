@@ -141,8 +141,8 @@ export function MpLobbyOverlay({
 
       {!mp.room ? (
         /* ── Matchmaker / Create / Join Card ── */
-        <div className="pointer-events-auto panel-wood my-auto max-h-[92vh] w-full max-w-[468px] overflow-y-auto rounded-xl p-5 sm:p-6 animate-modal-in">
-          <div className="flex items-start justify-between gap-3 border-b border-[#a68656]/30 pb-3.5">
+        <div className="pointer-events-auto panel-wood my-auto max-h-[92vh] w-full max-w-[468px] overflow-y-auto rounded-[14px] p-5 sm:p-6 animate-modal-in">
+          <div className="flex items-start justify-between gap-3 border-b divider-brass pb-4">
             <div className="flex items-center gap-2.5 min-w-0">
               <UsersIcon className="w-7 h-7 shrink-0" />
               <div className="min-w-0">
@@ -157,7 +157,7 @@ export function MpLobbyOverlay({
             <button
               type="button"
               onClick={onBackToTitle}
-              className="btn-slate cursor-pointer flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold shrink-0 whitespace-nowrap"
+              className="btn-ghost cursor-pointer flex min-h-[38px] items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold shrink-0 whitespace-nowrap"
             >
               <BackArrowIcon className="w-3.5 h-3.5 shrink-0" />
               <span>Back</span>
@@ -165,7 +165,7 @@ export function MpLobbyOverlay({
           </div>
 
           <div className="mt-4">
-            <label htmlFor="mp-name" className="block text-xs font-medium text-[#cbbfa6]">
+            <label htmlFor="mp-name" className="block text-xs font-semibold text-[#dfd2b6]">
               Callsign
             </label>
             <input
@@ -175,45 +175,49 @@ export function MpLobbyOverlay({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Commander"
-              className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[#8a7048]/60 bg-[#17130f] px-3.5 py-2 text-sm font-semibold text-[#f8f0dc] placeholder-[#786b58] focus:border-[#f2c155] focus:outline-none"
+              className="mt-1.5 min-h-[42px] w-full rounded-lg border border-[#a68656]/38 bg-[#120f0b] px-3.5 py-2 text-sm font-medium text-[#f8f0dc] placeholder-[#7a6d5a] focus:border-[#f2c155] focus:outline-none"
             />
           </div>
 
           <div className="mt-4">
-            <div className="text-xs font-medium text-[#cbbfa6]">Preferred Side</div>
-            <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+            <div className="text-xs font-semibold text-[#dfd2b6]">Preferred Side</div>
+            <div className="segmented-track mt-1.5 grid grid-cols-3 gap-0.5">
               {(
                 [
-                  { value: 'any', label: 'Any' },
+                  { value: 'any', label: 'Any Side' },
                   { value: 'defender', label: 'Defender' },
                   { value: 'attacker', label: 'Attacker' },
                 ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setPreferredRole(opt.value)}
-                  className={`cursor-pointer flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold border transition-colors whitespace-nowrap ${
-                    preferredRole === opt.value
-                      ? opt.value === 'defender'
-                        ? 'bg-[#22457a] border-[#60a5fa] text-[#e8f1ff]'
-                        : opt.value === 'attacker'
-                          ? 'bg-[#732d14] border-[#fb923c] text-[#fff1e8]'
-                          : 'bg-[#5c4827] border-[#f2c155] text-[#fff6da]'
-                      : 'bg-[#221d17] border-[#6b583d]/45 text-[#cbbfa6] hover:bg-[#2e271f]'
-                  }`}
-                >
-                  {opt.value === 'defender' && <ShieldIcon className="w-4 h-4 shrink-0" />}
-                  {opt.value === 'attacker' && <SwordFlameIcon className="w-4 h-4 shrink-0" />}
-                  <span>{opt.label}</span>
-                </button>
-              ))}
+              ).map((opt) => {
+                const active = preferredRole === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setPreferredRole(opt.value)}
+                    className={`segmented-tab cursor-pointer flex min-h-[38px] items-center justify-center gap-1.5 py-1.5 text-xs font-bold whitespace-nowrap ${
+                      active
+                        ? opt.value === 'defender'
+                          ? 'bg-[#22457a] text-[#eef5ff] shadow-[inset_0_1px_0_rgba(186,218,255,0.3)]'
+                          : opt.value === 'attacker'
+                            ? 'bg-[#732d14] text-[#fff3ea] shadow-[inset_0_1px_0_rgba(255,204,170,0.28)]'
+                            : 'segmented-tab-active'
+                        : ''
+                    }`}
+                  >
+                    {opt.value === 'defender' && <ShieldIcon className="w-3.5 h-3.5 shrink-0" />}
+                    {opt.value === 'attacker' && <SwordFlameIcon className="w-3.5 h-3.5 shrink-0" />}
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           <div className="mt-3.5">
-            <div className="text-xs font-medium text-[#cbbfa6]">Arena Map</div>
-            <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+            <div className="text-xs font-semibold text-[#dfd2b6]">Arena Map</div>
+            <div className="segmented-track mt-1.5 grid grid-cols-3 gap-0.5">
               {ARENA_MAP_ORDER.map((id) => {
                 const def = ARENA_MAPS[id];
                 const active = selectedMap === id;
@@ -222,26 +226,26 @@ export function MpLobbyOverlay({
                     key={id}
                     type="button"
                     data-mp-map={id}
+                    aria-pressed={active}
                     onClick={() => setSelectedMap(id)}
-                    className={`cursor-pointer flex min-h-[40px] flex-col items-center justify-center rounded-lg px-1.5 py-1.5 text-center border transition-colors ${
-                      active
-                        ? 'bg-[#4f3d20] border-[#f2c155] text-[#fff6da]'
-                        : 'bg-[#221d17] border-[#6b583d]/45 text-[#cbbfa6] hover:bg-[#2e271f]'
+                    className={`segmented-tab cursor-pointer min-h-[36px] px-2 py-1.5 text-xs font-bold whitespace-nowrap ${
+                      active ? 'segmented-tab-active' : ''
                     }`}
                   >
-                    <span className="text-xs font-bold leading-tight whitespace-nowrap">
-                      {def.shortName}
-                    </span>
+                    {def.shortName}
                   </button>
                 );
               })}
             </div>
+            <p className="mt-1.5 text-[11px] text-[#b8aa90]">
+              {ARENA_MAPS[selectedMap].tagline}
+            </p>
           </div>
 
           {mp.errorMessage && (
             <div
               role="alert"
-              className="mt-3.5 rounded-lg border border-[#e36860] bg-[#4f1f1d] px-3.5 py-2.5 text-xs font-semibold text-[#ffe1df]"
+              className="mt-3.5 rounded-lg border border-[#e36860]/75 bg-[#4f1f1d] px-3.5 py-2.5 text-xs font-semibold text-[#ffe1df]"
             >
               {mp.errorMessage}
             </div>
@@ -299,10 +303,10 @@ export function MpLobbyOverlay({
           </div>
 
           {/* Live Arenas & Open Rooms Browser */}
-          <div className="mt-4 border-t border-[#a68656]/25 pt-3.5">
+          <div className="mt-4 border-t divider-brass pt-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-[#e6d7b8]">
-                <span>Live Arenas</span>
+                <span>Open Rooms</span>
                 <span className="text-[11px] font-normal text-[#b8aa90] tabular-nums">
                   · {mp.openRooms.length}
                 </span>
@@ -311,7 +315,7 @@ export function MpLobbyOverlay({
                 type="button"
                 data-refresh-rooms="true"
                 onClick={onRefreshRooms}
-                className="cursor-pointer inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-[#cbbfa6] hover:bg-[#2f2820] hover:text-[#fde07a] transition-colors"
+                className="btn-ghost cursor-pointer inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold"
                 aria-label="Refresh open rooms"
               >
                 <RefreshIcon className="w-3.5 h-3.5 shrink-0" />
@@ -320,8 +324,8 @@ export function MpLobbyOverlay({
             </div>
 
             {mp.openRooms.length === 0 ? (
-              <p className="mt-2 text-center text-[11px] text-[#a99b82] py-2 panel-recess rounded-lg">
-                No active arenas right now · Create a room or tap Quick Match
+              <p className="mt-2 py-3 text-center text-xs text-[#a99b82]">
+                No open rooms right now. Start a Quick Match or create one above.
               </p>
             ) : (
               <div className="mt-2 flex max-h-[144px] flex-col gap-1.5 overflow-y-auto pr-0.5">
@@ -392,8 +396,8 @@ export function MpLobbyOverlay({
         </div>
       ) : (
         /* ── Active Waiting Room / Side Selection / Countdown ── */
-        <div className="pointer-events-auto panel-wood my-auto max-h-[92vh] w-full max-w-[548px] overflow-y-auto rounded-xl p-5 sm:p-6 animate-modal-in">
-          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#a68656]/30 pb-3.5">
+        <div className="pointer-events-auto panel-wood my-auto max-h-[92vh] w-full max-w-[548px] overflow-y-auto rounded-[14px] p-5 sm:p-6 animate-modal-in">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b divider-brass pb-3.5">
             <div>
               <div className="text-[11px] font-medium text-[#cbbfa6]">Room Code</div>
               <div className="flex flex-wrap items-center gap-2.5">
@@ -406,7 +410,7 @@ export function MpLobbyOverlay({
                 <button
                   type="button"
                   onClick={handleCopyInvite}
-                  className="btn-slate cursor-pointer flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap"
+                  className="btn-slate cursor-pointer flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap"
                 >
                   <CopyLinkIcon copied={copied} className="w-4 h-4 shrink-0" />
                   <span>{copied ? 'Copied' : 'Copy Invite'}</span>
@@ -421,7 +425,7 @@ export function MpLobbyOverlay({
             <button
               type="button"
               onClick={onLeaveRoom}
-              className="btn-slate cursor-pointer flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap"
+              className="btn-ghost cursor-pointer flex min-h-[38px] items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap"
             >
               <LeaveDoorIcon className="w-4 h-4 shrink-0" />
               <span>Leave</span>
@@ -438,23 +442,23 @@ export function MpLobbyOverlay({
                 readOnly
                 value={inviteUrl}
                 onFocus={(e) => e.currentTarget.select()}
-                className="w-full rounded-lg border border-[#a68656]/50 bg-[#17130f] px-3 py-2 text-xs text-[#fde07a]"
+                className="w-full rounded-lg border border-[#a68656]/50 bg-[#120f0b] px-3 py-2 text-xs text-[#fde07a]"
               />
             </div>
           )}
 
           {mp.room.phase === 'countdown' && (
-            <div className="mt-4 rounded-lg border border-[#f2c155] bg-[#4a3714] py-2.5 text-center font-display text-3xl font-extrabold tracking-widest text-[#fff3c4] tabular-nums">
+            <div className="mt-4 rounded-lg border border-[#f2c155]/80 bg-[#4a3714] py-2.5 text-center font-display text-3xl font-extrabold tracking-widest text-[#fff3c4] tabular-nums">
               Starting in {Math.max(1, Math.ceil(mp.room.countdown))}…
             </div>
           )}
 
           {/* Synchronized Lobby Map Selector */}
-          <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#a68656]/25 pb-3">
+          <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-b divider-brass pb-3.5">
             <span className="text-xs font-semibold text-[#e6d7b8]">
               Arena · <span className="text-[#fde07a]">{ARENA_MAPS[mp.room.mapId]?.name ?? mp.room.mapId}</span>
             </span>
-            <div className="flex items-center gap-1">
+            <div className="segmented-track inline-flex items-center gap-0.5">
               {ARENA_MAP_ORDER.map((id) => {
                 const active = mp.room?.mapId === id;
                 const locked = mp.room?.phase !== 'lobby' || mp.role === 'spectator';
@@ -465,10 +469,8 @@ export function MpLobbyOverlay({
                     data-lobby-map={id}
                     disabled={locked}
                     onClick={() => onSetMap(id)}
-                    className={`cursor-pointer min-h-[32px] rounded-md px-2.5 py-1 text-[11px] font-bold border transition-colors disabled:cursor-not-allowed disabled:opacity-55 whitespace-nowrap ${
-                      active
-                        ? 'bg-[#4f3d20] border-[#f2c155] text-[#fff6da]'
-                        : 'bg-[#221d17] border-[#6b583d]/45 text-[#cbbfa6] hover:bg-[#2e271f]'
+                    className={`segmented-tab cursor-pointer min-h-[30px] px-2.5 py-1 text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-55 whitespace-nowrap ${
+                      active ? 'segmented-tab-active' : ''
                     }`}
                   >
                     {ARENA_MAPS[id].shortName}

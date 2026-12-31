@@ -20,9 +20,9 @@ export function StatusModal({ hud, onResume, onRestart, onTitle, onOpenSurvey }:
   const isVictory = hud.phase === GamePhase.Victory;
 
   return (
-    <div className="safe-hud fixed inset-0 z-30 flex items-center justify-center overflow-y-auto bg-black/60 p-4">
-      <div className="panel-wood my-auto max-h-[92vh] w-full max-w-sm overflow-y-auto rounded-xl p-6 text-center animate-modal-in">
-        <div className="mx-auto mb-2.5 flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#e6b85c]/55 bg-[#1b1610]">
+    <div className="safe-hud fixed inset-0 z-30 flex items-center justify-center overflow-y-auto bg-black/62 p-4">
+      <div className="panel-wood my-auto max-h-[92vh] w-full max-w-sm overflow-y-auto rounded-[14px] p-6 text-center animate-modal-in">
+        <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full border border-[#e6b85c]/50 bg-[#18130e]">
           {isPause ? (
             <PauseIcon className="w-6 h-6 text-[#fde07a]" />
           ) : isVictory ? (
@@ -35,15 +35,15 @@ export function StatusModal({ hud, onResume, onRestart, onTitle, onOpenSurvey }:
         <h2 className="font-display text-4xl font-extrabold tracking-wide text-[#f8ecd0] leading-none">
           {isPause ? 'Paused' : isVictory ? 'Victory' : 'Citadel Fallen'}
         </h2>
-        <p className="mt-1.5 text-sm text-[#cbbfa6]">
+        <p className="mt-1.5 text-sm text-[#cbbfa6] text-balance">
           {isPause
-            ? 'Plan your next maze segment and resume.'
+            ? 'Plan your next move and resume when ready.'
             : isVictory
-              ? 'All enemy waves have been repelled from the valley.'
+              ? 'Every enemy wave has been driven back from the keep.'
               : `Reached Wave ${hud.wave} of ${hud.totalWaves}.`}
         </p>
 
-        <div className="mt-5 grid grid-cols-3 gap-2 border-y border-[#a68656]/30 py-3.5 tabular-nums">
+        <div className="mt-5 grid grid-cols-3 gap-2 border-y divider-brass py-3.5 tabular-nums">
           <div>
             <div className="text-[11px] font-medium text-[#b8aa90]">Wave</div>
             <div className="font-display text-2xl font-bold text-[#f8f0dc]">
@@ -56,10 +56,16 @@ export function StatusModal({ hud, onResume, onRestart, onTitle, onOpenSurvey }:
           </div>
           <div>
             <div className="text-[11px] font-medium text-[#b8aa90]">
-              {isVictory ? 'Time' : 'Best'}
+              {isVictory ? 'Time' : isPause ? 'Path' : 'Best'}
             </div>
             <div className="font-display text-2xl font-bold text-[#f8f0dc]">
-              {isVictory ? formatDuration(hud.elapsedTime) : `W${hud.bestWave}`}
+              {isVictory
+                ? formatDuration(hud.elapsedTime)
+                : isPause
+                  ? `${hud.pathLength} tiles`
+                  : hud.bestWave > 0
+                    ? `Wave ${hud.bestWave}`
+                    : '—'}
             </div>
           </div>
         </div>
@@ -111,10 +117,10 @@ export function StatusModal({ hud, onResume, onRestart, onTitle, onOpenSurvey }:
             <button
               type="button"
               onClick={onOpenSurvey}
-              className="mt-0.5 cursor-pointer flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-[#e6b85c]/45 bg-[#201911]/85 py-1.5 text-xs font-bold text-[#f7e2a8] transition-colors hover:border-[#fde047] hover:bg-[#3a2c16]"
+              className="btn-ghost mt-1 cursor-pointer flex min-h-[38px] items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-[#f2dfb0]"
             >
               <ScrollVoteIcon className="w-4 h-4 shrink-0" />
-              <span>What should we add next? Vote</span>
+              <span className="underline-offset-4 hover:underline">Vote on what we add next</span>
             </button>
           )}
         </div>

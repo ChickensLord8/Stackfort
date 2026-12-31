@@ -1923,6 +1923,326 @@ export class SpriteStackRenderer {
       { grain: 26, ao: 0.4 },
     );
 
+    // ── ENEMY: WINDRUNNER / SPRINTER (sleek emerald hooded scout with swept cloak & amber goggles) ──
+    this.assets['enemy_sprinter'] = buildStack(
+      'enemy_sprinter',
+      44,
+      44,
+      15,
+      1.2,
+      (ctx, z, _t, w, h) => {
+        const cx = w / 2;
+        const cy = h / 2;
+        if (z <= 3) {
+          // Striding boots with gold speed trim
+          ctx.fillStyle = '#1c3029';
+          ctx.fillRect(cx - 5, cy - 6.5, 8, 4.2);
+          ctx.fillRect(cx - 2, cy + 2.3, 8, 4.2);
+          ctx.fillStyle = '#f5c249';
+          ctx.fillRect(cx + 1.5, cy - 6.2, 2, 3.6);
+          ctx.fillRect(cx + 4.5, cy + 2.6, 2, 3.6);
+        } else if (z <= 9) {
+          // Long windswept emerald scarf trailing behind (-X)
+          const sway = (z - 3) * 0.9;
+          ctx.fillStyle = z % 2 === 0 ? '#10b981' : '#059669';
+          drawRoundedRect(ctx, cx - 17 - sway * 0.5, cy - 3.6, 13, 7.2, 3);
+          ctx.fill();
+          // Gold-trimmed dark leather runner torso
+          ctx.fillStyle = '#134e4a';
+          ctx.beginPath();
+          ctx.ellipse(cx + 1, cy, 8, 6.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+          strokeContour(ctx, 'rgba(6, 28, 24, 0.55)', 1.1);
+          // Twin curved jade daggers angled back along flanks
+          if (z >= 5 && z <= 7) {
+            ctx.fillStyle = '#a7f3d0';
+            ctx.fillRect(cx - 4, cy - 9.2, 13, 2.2);
+            ctx.fillRect(cx - 4, cy + 7, 13, 2.2);
+            ctx.fillStyle = '#f5c249';
+            ctx.fillRect(cx + 6, cy - 9.6, 2.5, 3);
+            ctx.fillRect(cx + 6, cy + 6.6, 2.5, 3);
+          }
+        } else if (z <= 13) {
+          // Pointed aerodynamic emerald ranger hood
+          ctx.fillStyle = z >= 12 ? '#34d399' : '#047857';
+          ctx.beginPath();
+          ctx.ellipse(cx + 1 - (z - 9) * 0.8, cy, 6.4 - (z - 9) * 0.4, 5.2 - (z - 9) * 0.35, 0, 0, Math.PI * 2);
+          ctx.fill();
+          strokeContour(ctx, 'rgba(6, 28, 24, 0.5)', 0.9);
+          // Glowing lime visor goggles forward (+X)
+          if (z === 11) {
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(cx + 4.5, cy - 3.4, 2.8, 2.2);
+            ctx.fillRect(cx + 4.5, cy + 1.2, 2.8, 2.2);
+          }
+        } else {
+          // Swept gold feather plume
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(cx - 10, cy - 1.6, 9, 3.2);
+        }
+      },
+      { grain: 6 },
+    );
+
+    // ── ENEMY: WAR BRUTE (broad bronze-armored shieldbearer with spiked round shield & crested helm) ──
+    this.assets['enemy_brute'] = buildStack(
+      'enemy_brute',
+      50,
+      50,
+      19,
+      1.25,
+      (ctx, z, _t, w, h) => {
+        const cx = w / 2;
+        const cy = h / 2;
+        if (z <= 4) {
+          // Heavy iron-shod boots
+          ctx.fillStyle = '#332216';
+          drawRoundedRect(ctx, cx - 5, cy - 10, 10, 7, 2.5);
+          ctx.fill();
+          drawRoundedRect(ctx, cx - 5, cy + 3, 10, 7, 2.5);
+          ctx.fill();
+        } else if (z <= 12) {
+          // Thick crimson fur mantle (-X)
+          ctx.fillStyle = '#7f1d1d';
+          drawRoundedRect(ctx, cx - 12, cy - 11.5, 11, 23, 5);
+          ctx.fill();
+          // Broad hammered-bronze cuirass
+          ctx.fillStyle = z >= 10 ? '#b45309' : '#78350f';
+          ctx.beginPath();
+          ctx.ellipse(cx - 1, cy, 10.5, 12.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+          strokeContour(ctx, 'rgba(32, 16, 6, 0.6)', 1.2);
+          // Heavy horned shoulder pauldrons
+          if (z >= 9) {
+            ctx.fillStyle = '#d97706';
+            ctx.beginPath();
+            ctx.arc(cx - 1, cy - 12, 5.5, 0, Math.PI * 2);
+            ctx.arc(cx - 1, cy + 12, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+            strokeContour(ctx, 'rgba(32, 16, 6, 0.5)', 1);
+          }
+          // Wide riveted bronze war-shield in front (+X)
+          ctx.fillStyle = '#451a03';
+          drawRoundedRect(ctx, cx + 8, cy - 11, 5.5, 22, 2.5);
+          ctx.fill();
+          ctx.fillStyle = '#f59e0b';
+          drawRoundedRect(ctx, cx + 9, cy - 9.2, 3.8, 18.4, 2);
+          ctx.fill();
+          // Center boss spike
+          if (z >= 7 && z <= 10) {
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(cx + 12.5, cy - 2, 4, 4);
+          }
+          // Battle axe shaft on right flank
+          ctx.fillStyle = '#5c3418';
+          ctx.fillRect(cx - 4, cy + 12.5, 17, 2.4);
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillRect(cx + 9, cy + 11.5, 5.5, 6);
+        } else if (z <= 16) {
+          // Bronze war-helm with twin stubby horns
+          ctx.fillStyle = z >= 15 ? '#d97706' : '#92400e';
+          ctx.beginPath();
+          ctx.arc(cx, cy, 7.6, 0, Math.PI * 2);
+          ctx.fill();
+          strokeContour(ctx, 'rgba(32, 16, 6, 0.5)', 1);
+          if (z === 14) {
+            ctx.fillStyle = '#fef3c7';
+            ctx.fillRect(cx + 5, cy - 4.2, 2.5, 8.4);
+            // Side horns
+            ctx.fillRect(cx - 1, cy - 11, 4, 4);
+            ctx.fillRect(cx - 1, cy + 7, 4, 4);
+          }
+        } else {
+          // Bold amber horsehair crest
+          ctx.fillStyle = '#f59e0b';
+          ctx.fillRect(cx - 9, cy - 2.2, 13, 4.4);
+        }
+      },
+      { grain: 12 },
+    );
+
+    // ── ENEMY: RUNEPRIEST SHAMAN (teal-robed healer carrying a glowing emerald rune staff) ──
+    this.assets['enemy_shaman'] = buildStack(
+      'enemy_shaman',
+      46,
+      46,
+      19,
+      1.22,
+      (ctx, z, _t, w, h) => {
+        const cx = w / 2;
+        const cy = h / 2;
+        if (z <= 4) {
+          // Flowing dark-teal robe hem with gold runes
+          const r = 11.5 - z * 0.4;
+          ctx.fillStyle = '#0f3d3e';
+          ctx.beginPath();
+          ctx.arc(cx - 1, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+          if (z === 2) {
+            ctx.strokeStyle = '#f5c249';
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+          }
+        } else if (z <= 12) {
+          // Tapered mystic mantle & gold shoulder stole
+          const r = 9.5 - (z - 4) * 0.3;
+          ctx.fillStyle = z % 2 === 0 ? '#0d9488' : '#115e59';
+          ctx.beginPath();
+          ctx.ellipse(cx - 1, cy, r * 0.92, r * 1.04, 0, 0, Math.PI * 2);
+          ctx.fill();
+          strokeContour(ctx, 'rgba(6, 36, 34, 0.5)', 1.1);
+          // Gold shoulder collar
+          if (z >= 10) {
+            ctx.fillStyle = '#f2c155';
+            ctx.fillRect(cx - 5, cy - 8.5, 8, 17);
+          }
+          // Glowing carved oak healing staff forward-right
+          ctx.fillStyle = '#713f12';
+          ctx.fillRect(cx + 8, cy + 5.5, 3, 3);
+          ctx.fillRect(cx + 6, cy + 5.5, 6.5, 2.6);
+        } else if (z <= 16) {
+          // Tall pointed emerald cowl hood
+          const ht = (z - 12) / 4;
+          ctx.fillStyle = z >= 15 ? '#2dd4bf' : '#0f766e';
+          ctx.beginPath();
+          ctx.arc(cx - 1 - ht * 3, cy, 6.6 - ht * 2.2, 0, Math.PI * 2);
+          ctx.fill();
+          strokeContour(ctx, 'rgba(6, 36, 34, 0.5)', 0.9);
+          // Glowing cyan eyes inside hood shadow
+          if (z === 13) {
+            ctx.fillStyle = '#132a29';
+            ctx.fillRect(cx + 2.5, cy - 4, 3, 8);
+            ctx.fillStyle = '#6ee7b7';
+            ctx.fillRect(cx + 3.6, cy - 2.8, 1.8, 1.8);
+            ctx.fillRect(cx + 3.6, cy + 1, 1.8, 1.8);
+          }
+        } else {
+          // Floating luminous emerald rune orb atop staff
+          ctx.fillStyle = z === 18 ? '#d1fae5' : '#34d399';
+          ctx.beginPath();
+          ctx.arc(cx + 9.5, cy + 6.5, z === 18 ? 3.2 : 4.8, 0, Math.PI * 2);
+          ctx.fill();
+          // Gold crown ring around orb
+          if (z === 17) {
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+          }
+        }
+      },
+      { grain: 8 },
+    );
+
+    // ── ENEMY: TITAN SIEGE COLOSSUS (colossal volcanic obsidian giant with molten core & solar halo) ──
+    this.assets['enemy_titan'] = buildStack(
+      'enemy_titan',
+      84,
+      84,
+      34,
+      1.42,
+      (ctx, z, _t, w, h) => {
+        const cx = w / 2;
+        const cy = h / 2;
+        if (z <= 6) {
+          // Colossal obsidian stomping boots with magma rims
+          ctx.fillStyle = '#1c1917';
+          drawRoundedRect(ctx, cx - 12, cy - 20, 20, 13, 4.5);
+          ctx.fill();
+          drawRoundedRect(ctx, cx - 12, cy + 7, 20, 13, 4.5);
+          ctx.fill();
+          if (z <= 2) {
+            ctx.strokeStyle = '#f97316';
+            ctx.lineWidth = 1.8;
+            ctx.strokeRect(cx - 10, cy - 18, 16, 9);
+            ctx.strokeRect(cx - 10, cy + 9, 16, 9);
+          }
+        } else if (z <= 22) {
+          // Massive flared volcanic-basalt armor torso
+          ctx.fillStyle = z % 3 === 0 ? '#442014' : '#262124';
+          drawOctagon(ctx, cx - 1, cy, 22 + (z > 14 ? 3 : 0));
+          ctx.fill();
+          strokeContour(ctx, 'rgba(14, 10, 10, 0.72)', 1.5);
+
+          // Glowing molten magma ribcage vents front (+X)
+          if (z >= 10 && z <= 19) {
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath();
+            ctx.arc(cx + 15, cy, 9.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.arc(cx + 16.5, cy, 6.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(cx + 17.5, cy, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Twin towering gold-plated spiked fortress pauldrons
+          if (z >= 14) {
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.arc(cx - 2, cy - 26, 11.5, 0, Math.PI * 2);
+            ctx.arc(cx - 2, cy + 26, 11.5, 0, Math.PI * 2);
+            ctx.fill();
+            strokeContour(ctx, 'rgba(40, 20, 6, 0.65)', 1.2);
+            ctx.fillStyle = '#292524';
+            ctx.beginPath();
+            ctx.arc(cx - 2, cy - 26, 7.6, 0, Math.PI * 2);
+            ctx.arc(cx - 2, cy + 26, 7.6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fb923c';
+            ctx.beginPath();
+            ctx.arc(cx - 2, cy - 26, 3.2, 0, Math.PI * 2);
+            ctx.arc(cx - 2, cy + 26, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Heavy volcanic gauntlets extended forward
+          if (z >= 10 && z <= 16) {
+            ctx.fillStyle = '#3f2e2b';
+            ctx.beginPath();
+            ctx.arc(cx + 17, cy - 24, 8.2, 0, Math.PI * 2);
+            ctx.arc(cx + 17, cy + 24, 8.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath();
+            ctx.arc(cx + 21, cy - 24, 2.5, 0, Math.PI * 2);
+            ctx.arc(cx + 21, cy + 24, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (z <= 29) {
+          // Crowned obsidian war-mask helm
+          ctx.fillStyle = '#2c2529';
+          ctx.beginPath();
+          ctx.arc(cx + 2, cy, 13.8, 0, Math.PI * 2);
+          ctx.fill();
+          strokeContour(ctx, 'rgba(15, 10, 10, 0.65)', 1.2);
+          // Blazing furnace visor eyes
+          if (z >= 25 && z <= 27) {
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(cx + 11.5, cy - 7, 4.2, 3.8);
+            ctx.fillRect(cx + 11.5, cy + 3.2, 4.2, 3.8);
+          }
+          // Huge sweeping obsidian-and-gold bull horns
+          const ht = (z - 22) / 7;
+          ctx.fillStyle = ht > 0.65 ? '#fde047' : '#d97706';
+          ctx.beginPath();
+          ctx.arc(cx + 6 + ht * 10, cy - 16 - ht * 13, 4.5 * (1 - ht * 0.4), 0, Math.PI * 2);
+          ctx.arc(cx + 6 + ht * 10, cy + 16 + ht * 13, 4.5 * (1 - ht * 0.4), 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Radiant gilded solar halo crest at apex
+          const crownR = Math.max(2.5, 13.5 - (z - 29) * 2.1);
+          ctx.fillStyle = z >= 32 ? '#fef08a' : '#f59e0b';
+          drawStar(ctx, cx + 2, cy, crownR, crownR * 0.58, 6, 0);
+          ctx.fill();
+        }
+      },
+      { grain: 30, ao: 0.42 },
+    );
+
     // ── SCENERY: REALISTIC CONIFER PINES (tightly layered serrated needle boughs + bark trunk) ──
     const makePine = (name: string, darkHex: string, midHex: string, tipHex: string, hSlices: number) =>
       buildStack(

@@ -20,8 +20,6 @@ import {
   CloudCheckIcon,
   CrownIcon,
   GoogleMarkIcon,
-  ShieldIcon,
-  SwordFlameIcon,
   TrashIcon,
 } from './Icons';
 
@@ -197,12 +195,12 @@ export function AccountModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="panel-wood relative my-auto flex max-h-[92vh] w-full max-w-[540px] flex-col overflow-hidden rounded-2xl animate-modal-in">
+      <div className="panel-wood relative my-auto flex max-h-[92vh] w-full max-w-[520px] flex-col overflow-hidden rounded-[14px] animate-modal-in">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-[#a68656]/35 bg-[#1b150f]/82 px-5 py-4">
+        <div className="flex items-start justify-between gap-3 border-b divider-brass bg-[#1b150f]/72 px-5 py-4">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#e6b85c]/55 bg-[#2d2214]">
-              <AccountCrestIcon className="h-7 w-7" />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#e6b85c]/45 bg-[#291f13]">
+              <AccountCrestIcon className="h-6 w-6" />
             </div>
             <div className="min-w-0">
               <h2
@@ -214,7 +212,7 @@ export function AccountModal({
               <p className="mt-1 text-xs sm:text-sm font-medium text-[#cbbfa6]">
                 {user
                   ? 'Progress saves automatically after every match'
-                  : 'Create your free account with Google to save progress'}
+                  : 'Sign in with Google to save progress across devices'}
               </p>
             </div>
           </div>
@@ -222,14 +220,14 @@ export function AccountModal({
             type="button"
             aria-label="Close account modal"
             onClick={onClose}
-            className="btn-slate cursor-pointer flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#e6d7b8]"
+            className="btn-ghost cursor-pointer flex h-9 w-9 shrink-0 items-center justify-center text-[#dfd2b6]"
           >
             <CloseIcon className="h-4 w-4" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-5 py-4">
+        <div className="flex-1 overflow-y-auto px-5 py-5">
           {errorMsg && (
             <div
               role="alert"
@@ -240,45 +238,40 @@ export function AccountModal({
           )}
 
           {!user ? (
-            <div className="flex flex-col items-center text-center py-3">
-              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-[#e6b85c]/45 bg-[#211910]">
-                <CrownIcon className="h-10 w-10" />
-              </div>
-              <h3 className="font-display text-2xl font-extrabold tracking-wide text-[#f8ecd0]">
+            <div className="flex flex-col items-center text-center py-2">
+              <CrownIcon className="mb-3 h-11 w-11" />
+              <h3 className="font-display text-3xl font-extrabold tracking-wide text-[#f8ecd0]">
                 Keep Every Victory
               </h3>
               <p className="mt-1.5 max-w-sm text-sm text-[#cbbfa6]">
-                Link your Google account to create a Commander Profile and sync your records on any device.
+                Link Google to track your wave records, earn ranks, and sync your callsign automatically.
               </p>
 
-              <div className="mt-5 grid w-full grid-cols-1 gap-2 text-left sm:grid-cols-3">
-                <div className="rounded-xl border border-[#a68656]/30 bg-[#1a140e] p-3">
-                  <CrownIcon className="mb-1.5 h-5 w-5" />
-                  <div className="font-display text-base font-bold text-[#f8ecd0]">Best Wave &amp; Wins</div>
-                  <p className="mt-0.5 text-[11px] leading-snug text-[#b8aa90]">
-                    Syncs Solo &amp; 1v1 records automatically.
+              <div className="mt-6 grid w-full grid-cols-1 gap-4 border-y divider-brass py-4 text-left sm:grid-cols-3">
+                <div>
+                  <div className="font-display text-base font-bold text-[#f8ecd0]">Match Records</div>
+                  <p className="mt-0.5 text-xs leading-relaxed text-[#b8aa90]">
+                    Best wave, Solo wins, and 1v1 results synced.
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#a68656]/30 bg-[#1a140e] p-3">
-                  <ShieldIcon className="mb-1.5 h-5 w-5" />
-                  <div className="font-display text-base font-bold text-[#f8ecd0]">Rank &amp; Badges</div>
-                  <p className="mt-0.5 text-[11px] leading-snug text-[#b8aa90]">
-                    Earn XP &amp; conquer all 3 arena forts.
+                <div>
+                  <div className="font-display text-base font-bold text-[#f8ecd0]">Ranks &amp; Badges</div>
+                  <p className="mt-0.5 text-xs leading-relaxed text-[#b8aa90]">
+                    Level up and unlock crowns for all 3 arenas.
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#a68656]/30 bg-[#1a140e] p-3">
-                  <SwordFlameIcon className="mb-1.5 h-5 w-5" />
-                  <div className="font-display text-base font-bold text-[#f8ecd0]">Callsign &amp; Map</div>
-                  <p className="mt-0.5 text-[11px] leading-snug text-[#b8aa90]">
-                    Pre-fills your name in 1v1 lobbies.
+                <div>
+                  <div className="font-display text-base font-bold text-[#f8ecd0]">Saved Profile</div>
+                  <p className="mt-0.5 text-xs leading-relaxed text-[#b8aa90]">
+                    Your callsign and favorite map stay ready.
                   </p>
                 </div>
               </div>
 
               {localBestWave > 0 && (
-                <div className="mt-4 rounded-lg border border-[#fde047]/35 bg-[#332710] px-3.5 py-2 text-xs font-semibold text-[#fef08a]">
-                  Your current local record (Wave {localBestWave}) will merge right into your new account.
-                </div>
+                <p className="mt-4 text-xs font-semibold text-[#fde68a]">
+                  Your local best (Wave {localBestWave}) merges right into your account.
+                </p>
               )}
 
               <button
@@ -286,16 +279,16 @@ export function AccountModal({
                 data-google-signin="true"
                 disabled={signingIn}
                 onClick={() => void handleSignIn()}
-                className="btn-brass mt-5 cursor-pointer flex min-h-[50px] w-full max-w-[320px] items-center justify-center gap-2.5 rounded-xl px-6 py-2.5 font-display text-xl font-extrabold tracking-wide uppercase disabled:opacity-60"
+                className="btn-brass mt-5 cursor-pointer flex min-h-[50px] w-full max-w-[300px] items-center justify-center gap-2.5 rounded-[10px] px-6 py-2.5 font-display text-xl font-extrabold tracking-wide uppercase disabled:opacity-60"
               >
                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white shadow-sm">
-                  <GoogleMarkIcon className="h-4.5 w-4.5" />
+                  <GoogleMarkIcon className="h-4 w-4" />
                 </span>
                 <span>{signingIn ? 'Opening Google…' : 'Continue with Google'}</span>
               </button>
 
-              <p className="mt-3 max-w-sm text-[11px] text-[#a99b82]">
-                Private by design: Stackfort only stores your chosen Commander Name and game stats — never your email or photo.
+              <p className="mt-3.5 max-w-sm text-[11px] text-[#a99b82] text-balance">
+                Only your chosen nickname and game stats are saved — never your email or photo.
               </p>
             </div>
           ) : loadingProfile && !profile ? (
@@ -389,7 +382,7 @@ export function AccountModal({
 
                 <div className="mt-3.5">
                   <div className="mb-1.5 text-xs font-bold text-[#e6d7b8]">Favorite Arena Map</div>
-                  <div className="grid grid-cols-3 gap-1.5">
+                  <div className="segmented-track grid grid-cols-3 gap-0.5">
                     {ARENA_MAP_ORDER.map((id) => {
                       const active = mapInput === id;
                       return (
@@ -398,10 +391,8 @@ export function AccountModal({
                           type="button"
                           aria-pressed={active}
                           onClick={() => setMapInput(id)}
-                          className={`cursor-pointer min-h-[36px] rounded-lg border px-2 py-1 text-xs font-bold transition-colors whitespace-nowrap ${
-                            active
-                              ? 'border-[#f2c155] bg-[#4a3714] text-[#fff3c4]'
-                              : 'border-[#6b583d]/45 bg-[#14100c] text-[#cbbfa6] hover:bg-[#282018]'
+                          className={`segmented-tab cursor-pointer min-h-[34px] px-2 py-1 text-xs font-bold whitespace-nowrap ${
+                            active ? 'segmented-tab-active' : ''
                           }`}
                         >
                           {ARENA_MAPS[id].shortName}
@@ -413,38 +404,38 @@ export function AccountModal({
               </div>
 
               {/* Career Stats Grid */}
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 tabular-nums">
-                <div className="rounded-xl border border-[#a68656]/25 bg-[#17120d] px-3 py-2.5">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-3 border-y divider-brass py-3.5 sm:grid-cols-3 tabular-nums">
+                <div>
                   <div className="text-[11px] font-medium text-[#b8aa90]">Best Wave</div>
                   <div className="font-display text-2xl font-extrabold leading-tight text-[#fde07a]">
-                    {profile.bestWave}
+                    {profile.bestWave > 0 ? profile.bestWave : '—'}
                   </div>
                 </div>
-                <div className="rounded-xl border border-[#a68656]/25 bg-[#17120d] px-3 py-2.5">
+                <div>
                   <div className="text-[11px] font-medium text-[#b8aa90]">Solo Record</div>
                   <div className="font-display text-2xl font-extrabold leading-tight text-[#f8ecd0]">
                     {profile.soloWins}W / {profile.soloGames}G
                   </div>
                 </div>
-                <div className="rounded-xl border border-[#a68656]/25 bg-[#17120d] px-3 py-2.5">
+                <div>
                   <div className="text-[11px] font-medium text-[#b8aa90]">1v1 Record</div>
                   <div className="font-display text-2xl font-extrabold leading-tight text-[#93c5fd]">
                     {profile.mpWins}W / {profile.mpMatches}M
                   </div>
                 </div>
-                <div className="rounded-xl border border-[#a68656]/25 bg-[#17120d] px-3 py-2.5">
+                <div>
                   <div className="text-[11px] font-medium text-[#b8aa90]">Total Kills</div>
                   <div className="font-display text-2xl font-extrabold leading-tight text-[#fca5a5]">
                     {profile.totalKills.toLocaleString()}
                   </div>
                 </div>
-                <div className="rounded-xl border border-[#a68656]/25 bg-[#17120d] px-3 py-2.5">
+                <div>
                   <div className="text-[11px] font-medium text-[#b8aa90]">Gold Earned</div>
                   <div className="font-display text-2xl font-extrabold leading-tight text-[#facc15]">
                     {formatCompactGold(profile.totalGoldEarned)}
                   </div>
                 </div>
-                <div className="rounded-xl border border-[#a68656]/25 bg-[#17120d] px-3 py-2.5">
+                <div>
                   <div className="text-[11px] font-medium text-[#b8aa90]">Forts Cleared</div>
                   <div className="font-display text-2xl font-extrabold leading-tight text-[#86efac]">
                     {profile.mapCleared.length}/{ARENA_MAP_ORDER.length}

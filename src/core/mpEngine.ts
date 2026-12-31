@@ -1,3 +1,4 @@
+import { createEmptyEnemyCounts } from '../entities/enemies';
 import { getTowerStats, TOWER_DEFS } from '../entities/towers';
 import { ParticleSystem } from '../rendering/particles';
 import { GameRenderer } from '../rendering/renderer';
@@ -8,6 +9,7 @@ import {
   MP_HASTE_COST,
   MP_UNIT_CARDS,
   MpEmoteId,
+  MpUnitType,
   PlayerRole,
 } from '../shared/mpRules';
 import {
@@ -364,7 +366,7 @@ export class MpGameEngine {
     this.net.send({ type: 'set_targeting', towerId: this.selectedTowerId, mode });
   }
 
-  public sendUnit(type: EnemyType): void {
+  public sendUnit(type: MpUnitType): void {
     this.sound.unlock();
     if (this.role !== 'attacker' || this.room?.phase !== 'playing') return;
     const card = MP_UNIT_CARDS[type];
@@ -1200,12 +1202,7 @@ export class MpGameEngine {
             hasteActiveTimer: snap.hasteActiveTimer,
             activeEnemies: snap.activeEnemies,
             pathLength: Math.max(0, snap.path.length - 1),
-            spawnQueueCounts: snap.spawnQueueCounts ?? {
-              [EnemyType.Swarmer]: 0,
-              [EnemyType.Raider]: 0,
-              [EnemyType.Tank]: 0,
-              [EnemyType.Boss]: 0,
-            },
+            spawnQueueCounts: snap.spawnQueueCounts ?? createEmptyEnemyCounts(),
             stats: snap.stats,
           }
         : null,

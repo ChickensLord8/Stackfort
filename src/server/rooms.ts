@@ -3,6 +3,7 @@ import type WebSocket from 'ws';
 import {
   applySlowDebuff,
   calculateMitigatedDamage,
+  createEmptyEnemyCounts,
   ENEMY_DEFS,
   getEffectiveEnemySpeed,
 } from '../entities/enemies';
@@ -42,6 +43,7 @@ import {
   MP_MAX_ACTIVE_ENEMIES,
   MP_SEND_QUEUE_MAX,
   MP_UNIT_CARDS,
+  MpUnitType,
   MapId,
   PlayerRole,
   RematchVote,
@@ -91,7 +93,7 @@ interface PlayerSeat {
 }
 
 interface QueuedSend {
-  type: EnemyType;
+  type: MpUnitType;
   spawnAt: number;
 }
 
@@ -663,7 +665,7 @@ export class RoomInstance {
     }
   }
 
-  private spawnEnemy(type: EnemyType, hpScale: number): void {
+  private spawnEnemy(type: MpUnitType, hpScale: number): void {
     if (this.enemies.filter((e) => !e.dead && !e.reachedBase).length >= MP_MAX_ACTIVE_ENEMIES) {
       return;
     }
@@ -1076,12 +1078,7 @@ export class RoomInstance {
 
   public buildSnapshot(): MatchSnapshot {
     const phaseInfo = getSiegePhase(this.elapsed);
-    const spawnQueueCounts: Record<EnemyType, number> = {
-      [EnemyType.Swarmer]: 0,
-      [EnemyType.Raider]: 0,
-      [EnemyType.Tank]: 0,
-      [EnemyType.Boss]: 0,
-    };
+    const spawnQueueCounts = createEmptyEnemyCounts();
     for (const q of this.spawnQueue) {
       spawnQueueCounts[q.type]++;
     }

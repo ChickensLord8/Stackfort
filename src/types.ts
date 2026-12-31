@@ -33,8 +33,12 @@ export enum TargetingMode {
 export enum EnemyType {
   Swarmer = 'swarmer',
   Raider = 'raider',
+  Sprinter = 'sprinter',
+  Brute = 'brute',
+  Shaman = 'shaman',
   Tank = 'tank',
   Boss = 'boss',
+  Titan = 'titan',
 }
 
 export interface GridCoord {
@@ -121,6 +125,9 @@ export interface EnemyDefinition {
   radius: number; // world collision/bar scale
   slowResist: number; // 0 = full slow, 0.5 = half duration/potency
   accentColor: string;
+  healRadius?: number; // tiles
+  healRatio?: number; // fraction of ally maxHp restored per pulse
+  healInterval?: number; // seconds between pulses
 }
 
 export interface EnemyEntity {
@@ -139,6 +146,7 @@ export interface EnemyEntity {
   slowFactor: number;
   slowResist: number;
   hasteTimer?: number;
+  healTimer?: number;
   hitFlash: number;
   walkPhase: number;
   squash: number;
@@ -179,7 +187,8 @@ export interface WaveGroup {
   type: EnemyType;
   count: number;
   interval: number; // seconds between spawns
-  delayBefore: number; // seconds before group starts
+  delayBefore: number; // seconds before group starts (relative to cursor unless startAt is set)
+  startAt?: number; // optional absolute wave time offset for overlapping concurrent streams
 }
 
 export interface WaveDefinition {

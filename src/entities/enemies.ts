@@ -25,6 +25,45 @@ export const ENEMY_DEFS: Record<EnemyType, EnemyDefinition> = {
     slowResist: 0.1,
     accentColor: '#c95c34',
   },
+  [EnemyType.Sprinter]: {
+    type: EnemyType.Sprinter,
+    name: 'Windrunner',
+    maxHp: 58,
+    armor: 0,
+    speed: 2.95,
+    reward: 13,
+    livesCost: 1,
+    radius: 11,
+    slowResist: 0.15,
+    accentColor: '#10b981',
+  },
+  [EnemyType.Brute]: {
+    type: EnemyType.Brute,
+    name: 'War Brute',
+    maxHp: 150,
+    armor: 5,
+    speed: 1.24,
+    reward: 18,
+    livesCost: 2,
+    radius: 14,
+    slowResist: 0.2,
+    accentColor: '#b45309',
+  },
+  [EnemyType.Shaman]: {
+    type: EnemyType.Shaman,
+    name: 'Runepriest',
+    maxHp: 115,
+    armor: 2,
+    speed: 1.18,
+    reward: 22,
+    livesCost: 2,
+    radius: 13,
+    slowResist: 0.22,
+    accentColor: '#14b8a6',
+    healRadius: 1.9,
+    healRatio: 0.085,
+    healInterval: 2.4,
+  },
   [EnemyType.Tank]: {
     type: EnemyType.Tank,
     name: 'Iron Tank',
@@ -49,7 +88,36 @@ export const ENEMY_DEFS: Record<EnemyType, EnemyDefinition> = {
     slowResist: 0.45,
     accentColor: '#7a2c54',
   },
+  [EnemyType.Titan]: {
+    type: EnemyType.Titan,
+    name: 'Siege Colossus',
+    maxHp: 2050,
+    armor: 16,
+    speed: 0.56,
+    reward: 195,
+    livesCost: 8,
+    radius: 25,
+    slowResist: 0.58,
+    accentColor: '#ea580c',
+  },
 };
+
+export function isBossEnemy(type: EnemyType): boolean {
+  return type === EnemyType.Boss || type === EnemyType.Titan;
+}
+
+export function createEmptyEnemyCounts(): Record<EnemyType, number> {
+  return {
+    [EnemyType.Swarmer]: 0,
+    [EnemyType.Raider]: 0,
+    [EnemyType.Sprinter]: 0,
+    [EnemyType.Brute]: 0,
+    [EnemyType.Shaman]: 0,
+    [EnemyType.Tank]: 0,
+    [EnemyType.Boss]: 0,
+    [EnemyType.Titan]: 0,
+  };
+}
 
 /**
  * Calculates damage dealt after armor mitigation.

@@ -17,7 +17,13 @@ export interface UnitSendCard {
   accentColor: string;
 }
 
-export const MP_UNIT_CARDS: Record<EnemyType, UnitSendCard> = {
+export type MpUnitType =
+  | EnemyType.Swarmer
+  | EnemyType.Raider
+  | EnemyType.Tank
+  | EnemyType.Boss;
+
+export const MP_UNIT_CARDS: Record<MpUnitType, UnitSendCard> = {
   [EnemyType.Swarmer]: {
     type: EnemyType.Swarmer,
     name: 'Swarmer Pack',
@@ -68,7 +74,7 @@ export const MP_UNIT_CARDS: Record<EnemyType, UnitSendCard> = {
   },
 };
 
-export const MP_UNIT_ORDER: EnemyType[] = [
+export const MP_UNIT_ORDER: MpUnitType[] = [
   EnemyType.Swarmer,
   EnemyType.Raider,
   EnemyType.Tank,
@@ -150,7 +156,7 @@ export function isValidTowerType(value: unknown): value is TowerType {
   return value === TowerType.Archer || value === TowerType.Mortar || value === TowerType.Frost;
 }
 
-export function isValidEnemyType(value: unknown): value is EnemyType {
+export function isValidEnemyType(value: unknown): value is MpUnitType {
   return (
     value === EnemyType.Swarmer ||
     value === EnemyType.Raider ||
@@ -250,19 +256,19 @@ export const ARENA_MAPS: Record<MapId, ArenaMapDef> = {
     id: 'valley',
     name: 'Alpine Valley',
     shortName: 'Valley',
-    tagline: 'Emerald meadow · banners, logs & 3 limestone anchors',
+    tagline: 'Open meadow with three stone anchors for long maze loops',
   },
   twin_pillars: {
     id: 'twin_pillars',
     name: 'Twin Bastions',
     shortName: 'Bastions',
-    tagline: 'Autumn plateau · sandstone ruins & sunlit compass plaza',
+    tagline: 'Dual ruins split the center into tight ambush lanes',
   },
   canyon: {
     id: 'canyon',
     name: 'River Gorge',
     shortName: 'Gorge',
-    tagline: 'Spruce gorge · slate crags, mist basin & twin lanes',
+    tagline: 'Narrow river crossings create sharp double choke points',
   },
 };
 

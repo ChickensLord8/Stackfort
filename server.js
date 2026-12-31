@@ -43,6 +43,45 @@ var ENEMY_DEFS = {
     slowResist: 0.1,
     accentColor: "#c95c34"
   },
+  ["sprinter" /* Sprinter */]: {
+    type: "sprinter" /* Sprinter */,
+    name: "Windrunner",
+    maxHp: 58,
+    armor: 0,
+    speed: 2.95,
+    reward: 13,
+    livesCost: 1,
+    radius: 11,
+    slowResist: 0.15,
+    accentColor: "#10b981"
+  },
+  ["brute" /* Brute */]: {
+    type: "brute" /* Brute */,
+    name: "War Brute",
+    maxHp: 150,
+    armor: 5,
+    speed: 1.24,
+    reward: 18,
+    livesCost: 2,
+    radius: 14,
+    slowResist: 0.2,
+    accentColor: "#b45309"
+  },
+  ["shaman" /* Shaman */]: {
+    type: "shaman" /* Shaman */,
+    name: "Runepriest",
+    maxHp: 115,
+    armor: 2,
+    speed: 1.18,
+    reward: 22,
+    livesCost: 2,
+    radius: 13,
+    slowResist: 0.22,
+    accentColor: "#14b8a6",
+    healRadius: 1.9,
+    healRatio: 0.085,
+    healInterval: 2.4
+  },
   ["tank" /* Tank */]: {
     type: "tank" /* Tank */,
     name: "Iron Tank",
@@ -66,8 +105,32 @@ var ENEMY_DEFS = {
     radius: 22,
     slowResist: 0.45,
     accentColor: "#7a2c54"
+  },
+  ["titan" /* Titan */]: {
+    type: "titan" /* Titan */,
+    name: "Siege Colossus",
+    maxHp: 2050,
+    armor: 16,
+    speed: 0.56,
+    reward: 195,
+    livesCost: 8,
+    radius: 25,
+    slowResist: 0.58,
+    accentColor: "#ea580c"
   }
 };
+function createEmptyEnemyCounts() {
+  return {
+    ["swarmer" /* Swarmer */]: 0,
+    ["raider" /* Raider */]: 0,
+    ["sprinter" /* Sprinter */]: 0,
+    ["brute" /* Brute */]: 0,
+    ["shaman" /* Shaman */]: 0,
+    ["tank" /* Tank */]: 0,
+    ["boss" /* Boss */]: 0,
+    ["titan" /* Titan */]: 0
+  };
+}
 function calculateMitigatedDamage(rawDamage, armor) {
   if (rawDamage <= 0) return 0;
   const minThrough = rawDamage * 0.2;
@@ -1851,12 +1914,7 @@ var RoomInstance = class {
   }
   buildSnapshot() {
     const phaseInfo = getSiegePhase(this.elapsed);
-    const spawnQueueCounts = {
-      ["swarmer" /* Swarmer */]: 0,
-      ["raider" /* Raider */]: 0,
-      ["tank" /* Tank */]: 0,
-      ["boss" /* Boss */]: 0
-    };
+    const spawnQueueCounts = createEmptyEnemyCounts();
     for (const q of this.spawnQueue) {
       spawnQueueCounts[q.type]++;
     }

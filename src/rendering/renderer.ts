@@ -1147,8 +1147,10 @@ export class GameRenderer {
     // Enemies
     for (let i = 0; i < state.enemies.length; i++) {
       const e = state.enemies[i];
+      const sortOff =
+        e.type === EnemyType.Titan ? 10 : e.type === EnemyType.Boss ? 8 : e.type === EnemyType.Tank ? 4 : 2;
       this.drawQueue.push({
-        sortY: e.y + (e.type === EnemyType.Boss ? 8 : 2),
+        sortY: e.y + sortOff,
         draw: () => this.renderEnemy(ctx, e),
       });
     }
@@ -1787,8 +1789,16 @@ export class GameRenderer {
     const asset = this.stacks.get(assetKey);
     if (!asset) return;
 
-    const bob = e.dead ? 0 : Math.abs(Math.sin(e.walkPhase)) * (e.type === EnemyType.Swarmer ? 2.5 : 3.2);
-    const sway = e.dead ? 0 : Math.sin(e.walkPhase) * 0.08;
+    const bobAmp =
+      e.type === EnemyType.Swarmer
+        ? 2.5
+        : e.type === EnemyType.Sprinter
+          ? 3.8
+          : e.type === EnemyType.Titan
+            ? 2.4
+            : 3.2;
+    const bob = e.dead ? 0 : Math.abs(Math.sin(e.walkPhase)) * bobAmp;
+    const sway = e.dead ? 0 : Math.sin(e.walkPhase) * (e.type === EnemyType.Sprinter ? 0.12 : 0.08);
     const isSlowed = e.slowTimer > 0 && !e.dead;
 
     let tint: 'white' | 'frost' | null = null;
@@ -1806,6 +1816,34 @@ export class GameRenderer {
     const sx = e.dead ? 1 + (1 - alpha) * 0.35 : 1 + e.squash * 0.22;
     const sy = e.dead ? Math.max(0.25, alpha) : 1 - e.squash * 0.16;
 
+    // Subtle emerald healing aura under Runepriest Shamans
+    if (!e.dead && e.type === EnemyType.Shaman) {
+      const pulse = 0.5 + 0.5 * Math.sin(e.walkPhase * 0.9);
+      ctx.save();
+      ctx.strokeStyle = `rgba(52, 211, 153, ${(0.3 + pulse * 0.25).toFixed(3)})`;
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.1)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(e.x, e.y + 2, 16 + pulse * 3, 10 + pulse * 1.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Subtle blazing molten aura ring under Siege Colossus Titan
+    if (!e.dead && e.type === EnemyType.Titan) {
+      const pulse = 0.5 + 0.5 * Math.sin(e.walkPhase * 0.8);
+      ctx.save();
+      ctx.strokeStyle = `rgba(251, 146, 60, ${(0.45 + pulse * 0.3).toFixed(3)})`;
+      ctx.fillStyle = 'rgba(234, 88, 12, 0.14)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(e.x, e.y + 3, 30 + pulse * 3, 18 + pulse * 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Fiery golden Warhorn Haste aura + speed lines beneath surged invaders
     if (!e.dead && e.hasteTimer && e.hasteTimer > 0) {
       ctx.save();
@@ -1813,7 +1851,9 @@ export class GameRenderer {
       ctx.fillStyle = 'rgba(251, 146, 60, 0.2)';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.ellipse(e.x, e.y + 2, e.type === EnemyType.Boss ? 24 : e.type === EnemyType.Tank ? 18 : 13, 8, 0, 0, Math.PI * 2);
+      const auraRx =
+        e.type === EnemyType.Titan ? 29 : e.type === EnemyType.Boss ? 24 : e.type === EnemyType.Tank ? 18 : 13;
+      ctx.ellipse(e.x, e.y + 2, auraRx, 8, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       // Trailing surge wind-streaks opposite movement direction
@@ -1836,6 +1876,27 @@ export class GameRenderer {
       ctx.restore();
     }
 
+    const srx =
+      e.type === EnemyType.Titan
+        ? 27
+        : e.type === EnemyType.Boss
+          ? 22
+          : e.type === EnemyType.Tank
+            ? 17
+            : e.type === EnemyType.Brute
+              ? 14
+              : 10;
+    const sry =
+      e.type === EnemyType.Titan
+        ? 18
+        : e.type === EnemyType.Boss
+          ? 15
+          : e.type === EnemyType.Tank
+            ? 12
+            : e.type === EnemyType.Brute
+              ? 10
+              : 7;
+
     this.stacks.drawStack(ctx, asset, {
       x: e.x,
       y: e.y,
@@ -1846,36 +1907,77 @@ export class GameRenderer {
       squashY: sy,
       alpha,
       shadow: !e.dead || alpha > 0.3,
-      shadowRadiusX: e.type === EnemyType.Boss ? 22 : e.type === EnemyType.Tank ? 17 : 10,
-      shadowRadiusY: e.type === EnemyType.Boss ? 15 : e.type === EnemyType.Tank ? 12 : 7,
+      shadowRadiusX: srx,
+      shadowRadiusY: sry,
       tint,
       tintStrength,
     });
   }
 
   private renderEnemyHealthBar(ctx: CanvasRenderingContext2D, e: EnemyEntity): void {
-    const showBar = e.hp < e.maxHp || e.type === EnemyType.Boss || e.type === EnemyType.Tank;
+    const isBoss = e.type === EnemyType.Boss || e.type === EnemyType.Titan;
+    const showBar =
+      e.hp < e.maxHp ||
+      isBoss ||
+      e.type === EnemyType.Tank ||
+      e.type === EnemyType.Shaman;
     if (!showBar) return;
 
-    const w = e.type === EnemyType.Boss ? 48 : e.type === EnemyType.Tank ? 34 : 24;
-    const h = e.type === EnemyType.Boss ? 6 : 4.5;
-    const barZ = e.type === EnemyType.Boss ? 49 : e.type === EnemyType.Tank ? 32 : e.type === EnemyType.Raider ? 26 : 19;
+    const w =
+      e.type === EnemyType.Titan
+        ? 58
+        : e.type === EnemyType.Boss
+          ? 48
+          : e.type === EnemyType.Tank
+            ? 34
+            : e.type === EnemyType.Brute
+              ? 30
+              : 24;
+    const h = e.type === EnemyType.Titan ? 7 : e.type === EnemyType.Boss ? 6 : 4.5;
+    const barZ =
+      e.type === EnemyType.Titan
+        ? 58
+        : e.type === EnemyType.Boss
+          ? 49
+          : e.type === EnemyType.Tank
+            ? 32
+            : e.type === EnemyType.Brute || e.type === EnemyType.Shaman
+              ? 30
+              : e.type === EnemyType.Raider || e.type === EnemyType.Sprinter
+                ? 26
+                : 19;
     const bx = e.x - w * 0.5;
     const by = e.y - barZ;
     const pct = Math.max(0, Math.min(1, e.hp / e.maxHp));
 
     ctx.save();
-    ctx.fillStyle = 'rgba(18, 16, 14, 0.9)';
+    ctx.fillStyle = 'rgba(18, 16, 14, 0.92)';
     ctx.beginPath();
     ctx.roundRect(bx - 1, by - 1, w + 2, h + 2, 2);
     ctx.fill();
-    ctx.fillStyle = e.slowTimer > 0 ? '#38bdf8' : pct > 0.5 ? '#4ade80' : pct > 0.25 ? '#facc15' : '#ef4444';
+    if (isBoss) {
+      ctx.strokeStyle = e.type === EnemyType.Titan ? 'rgba(251, 146, 60, 0.85)' : 'rgba(232, 121, 249, 0.8)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    ctx.fillStyle =
+      e.slowTimer > 0
+        ? '#38bdf8'
+        : e.type === EnemyType.Titan
+          ? '#f97316'
+          : e.type === EnemyType.Boss
+            ? '#e879f9'
+            : pct > 0.5
+              ? '#4ade80'
+              : pct > 0.25
+                ? '#facc15'
+                : '#ef4444';
     ctx.fillRect(bx, by, w * pct, h);
 
     if (e.armor > 0) {
       const ix = bx - 5.5;
       const iy = by + h * 0.5;
-      ctx.fillStyle = '#cbd5e1';
+      ctx.fillStyle = isBoss ? '#fde047' : '#cbd5e1';
       ctx.strokeStyle = '#1e293b';
       ctx.lineWidth = 1;
       ctx.beginPath();
