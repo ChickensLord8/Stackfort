@@ -8,6 +8,7 @@ import {
   SwordFlameIcon,
   UsersIcon,
 } from './Icons';
+import { NetlifyBadge } from './NetlifyBadge';
 
 interface TitleOverlayProps {
   onStartSolo: () => void;
@@ -198,6 +199,9 @@ export function TitleOverlay({
           );
         })()}
       </div>
+
+      {/* Kept above the legend so Netlify's own bottom-right pill can't cover it on phones */}
+      <NetlifyBadge />
 
       {/* Clean unboxed bottom legend over dark scrim */}
       <div className="mx-auto mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-center text-xs font-medium text-[#f2e8cf]/92 hud-stroke shrink-0">
