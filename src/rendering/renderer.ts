@@ -1029,19 +1029,19 @@ export class GameRenderer {
           x: spawnPos.x - 4,
           y: spawnPos.y + 2,
           scale: 1.06,
-          shadowRadiusX: 31,
-          shadowRadiusY: 22,
-          shadowAlpha: 0.36,
+          shadowRadiusX: 35,
+          shadowRadiusY: 25,
+          shadowAlpha: 0.38,
         });
         ctx.save();
-        const glow = 0.24 + Math.sin(state.time * 4.2) * 0.1;
+        const glow = 0.25 + Math.sin(state.time * 4.2) * 0.1;
         ctx.fillStyle = `rgba(217, 70, 239, ${glow * 0.7})`;
         ctx.beginPath();
-        ctx.arc(spawnPos.x - 2, spawnPos.y - 16, 20 + Math.sin(state.time * 3.1) * 2.5, 0, Math.PI * 2);
+        ctx.arc(spawnPos.x - 2, spawnPos.y - 19, 23 + Math.sin(state.time * 3.1) * 2.6, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = `rgba(251, 146, 60, ${glow})`;
         ctx.beginPath();
-        ctx.arc(spawnPos.x - 2, spawnPos.y - 16, 13, 0, Math.PI * 2);
+        ctx.arc(spawnPos.x - 2, spawnPos.y - 19, 14, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       },
@@ -1056,13 +1056,13 @@ export class GameRenderer {
           x: basePos.x + 6,
           y: basePos.y + 4,
           scale: 1.06,
-          shadowRadiusX: 48,
-          shadowRadiusY: 34,
-          shadowAlpha: 0.4,
+          shadowRadiusX: 52,
+          shadowRadiusY: 36,
+          shadowAlpha: 0.42,
           tint: state.baseHitFlash > 0.2 ? 'red' : null,
           tintStrength: state.baseHitFlash * 0.65,
         });
-        this.renderCastleBanner(ctx, basePos.x + 6, basePos.y - 52, state.time);
+        this.renderCastleBanner(ctx, basePos.x + 6, basePos.y - 59, state.time);
       },
     });
 
@@ -1936,16 +1936,16 @@ export class GameRenderer {
     const h = e.type === EnemyType.Titan ? 7 : e.type === EnemyType.Boss ? 6 : 4.5;
     const barZ =
       e.type === EnemyType.Titan
-        ? 58
+        ? 64
         : e.type === EnemyType.Boss
-          ? 49
+          ? 54
           : e.type === EnemyType.Tank
-            ? 32
+            ? 36
             : e.type === EnemyType.Brute || e.type === EnemyType.Shaman
-              ? 30
+              ? 34
               : e.type === EnemyType.Raider || e.type === EnemyType.Sprinter
-                ? 26
-                : 19;
+                ? 29
+                : 22;
     const bx = e.x - w * 0.5;
     const by = e.y - barZ;
     const pct = Math.max(0, Math.min(1, e.hp / e.maxHp));
