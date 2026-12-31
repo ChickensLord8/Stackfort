@@ -1,7 +1,13 @@
 import { MapId } from './mpRules';
 
 export const PROFILE_NAME_MAX_LEN = 28;
-export const PLAYER_MAP_IDS: readonly MapId[] = ['valley', 'twin_pillars', 'canyon'] as const;
+export const PLAYER_MAP_IDS: readonly MapId[] = [
+  'valley',
+  'twin_pillars',
+  'canyon',
+  'fortress_pass',
+  'crossroads',
+] as const;
 
 export const STAT_LIMITS = {
   bestWave: 999,

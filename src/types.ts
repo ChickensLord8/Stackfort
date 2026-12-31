@@ -22,6 +22,7 @@ export enum TowerType {
   Archer = 'archer',
   Mortar = 'mortar',
   Frost = 'frost',
+  Arc = 'arc',
 }
 
 export enum TargetingMode {
@@ -36,6 +37,10 @@ export enum EnemyType {
   Sprinter = 'sprinter',
   Brute = 'brute',
   Shaman = 'shaman',
+  Splitter = 'splitter',
+  Wraith = 'wraith',
+  Bulwark = 'bulwark',
+  Warlord = 'warlord',
   Tank = 'tank',
   Boss = 'boss',
   Titan = 'titan',
@@ -83,6 +88,8 @@ export interface TowerTierStats {
   slowDuration: number; // seconds
   projectileSpeed: number; // world units per second
   upgradeCost: number; // cost to upgrade FROM this tier (0 if max tier)
+  chainCount?: number; // Arc tower bounces
+  armorPierce?: number; // fraction of armor ignored (0..1)
 }
 
 export interface TowerDefinition {
@@ -118,16 +125,24 @@ export interface EnemyDefinition {
   type: EnemyType;
   name: string;
   maxHp: number;
-  armor: number; // flat damage reduction fraction or flat value (we use flat value with min 15%)
+  armor: number; // flat damage reduction value (with min 20% floor)
   speed: number; // tiles per second
   reward: number; // gold
   livesCost: number;
   radius: number; // world collision/bar scale
   slowResist: number; // 0 = full slow, 0.5 = half duration/potency
   accentColor: string;
-  healRadius?: number; // tiles
-  healRatio?: number; // fraction of ally maxHp restored per pulse
-  healInterval?: number; // seconds between pulses
+  healRadius?: number; // tiles (Shaman)
+  healRatio?: number; // fraction of ally maxHp restored per pulse (Shaman)
+  healInterval?: number; // seconds between pulses (Shaman)
+  shieldRatio?: number; // fraction of maxHp as regenerating shield (Bulwark)
+  shieldRegenDelay?: number; // seconds without hit before regen starts (Bulwark)
+  splitType?: EnemyType; // child spawned on death (Splitter)
+  splitCount?: number; // number of children spawned on death (Splitter)
+  warhornRadius?: number; // tiles (Warlord)
+  warhornInterval?: number; // seconds between haste horn blasts (Warlord)
+  warhornDuration?: number; // seconds of haste applied (Warlord)
+  phaseBlink?: boolean; // brief ethereal speed burst/evade below 55% HP once (Wraith)
 }
 
 export interface EnemyEntity {
@@ -147,6 +162,13 @@ export interface EnemyEntity {
   slowResist: number;
   hasteTimer?: number;
   healTimer?: number;
+  warhornTimer?: number;
+  armorShredTimer?: number;
+  shield?: number;
+  maxShield?: number;
+  shieldDelayTimer?: number;
+  phaseTimer?: number;
+  phaseUsed?: boolean;
   hitFlash: number;
   walkPhase: number;
   squash: number;
@@ -183,6 +205,15 @@ export interface ProjectileEntity {
   active: boolean;
 }
 
+export interface LightningArcEffect {
+  points: Array<{ x: number; y: number; z: number }>;
+  life: number;
+  maxLife: number;
+  tier: number;
+}
+
+export type WaveModifier = 'standard' | 'haste' | 'armored' | 'swarm' | 'bounty' | 'regen';
+
 export interface WaveGroup {
   type: EnemyType;
   count: number;
@@ -196,6 +227,7 @@ export interface WaveDefinition {
   title: string;
   groups: WaveGroup[];
   clearBonus: number;
+  modifier?: WaveModifier;
 }
 
 export interface SelectedTowerSnapshot {
@@ -209,6 +241,7 @@ export interface SelectedTowerSnapshot {
   fireRate: number;
   splashRadius: number;
   slowPercent: number;
+  chainCount: number;
   targeting: TargetingMode;
   upgradeCost: number;
   sellRefund: number;
@@ -220,6 +253,7 @@ export interface SelectedTowerSnapshot {
   nextTierFireRate: number | null;
   nextTierSplash: number | null;
   nextTierSlowPercent: number | null;
+  nextTierChainCount: number | null;
 }
 
 export interface HudSnapshot {
@@ -230,16 +264,20 @@ export interface HudSnapshot {
   gold: number;
   wave: number;
   totalWaves: number;
+  endlessMode: boolean;
   waveActive: boolean;
   autoWave: boolean;
   betweenWaveTimer: number;
   earlySendBonus: number;
   enemiesRemaining: number;
   waveTotalEnemies: number;
-  speed: 1 | 2;
+  speed: 1 | 2 | 3;
   muted: boolean;
   selectedBuildTower: TowerType | null;
   selectedTower: SelectedTowerSnapshot | null;
+  barrageCooldown: number;
+  barrageMaxCooldown: number;
+  barrageAiming: boolean;
   pathLength: number;
   enemiesDefeated: number;
   totalGoldEarned: number;
@@ -251,6 +289,7 @@ export interface HudSnapshot {
   nextWaveTitle: string;
   nextWaveSummary: string;
   nextWaveIsBoss: boolean;
+  nextWaveModifier: WaveModifier;
 }
 
 export const GRID_COLS = 22;
@@ -260,6 +299,10 @@ export const WORLD_WIDTH = GRID_COLS * TILE_SIZE;
 export const WORLD_HEIGHT = GRID_ROWS * TILE_SIZE;
 
 export const INITIAL_LIVES = 20;
-export const INITIAL_GOLD = 240;
+export const INITIAL_GOLD = 260;
 export const SELL_REFUND_RATIO = 0.72;
 export const BETWEEN_WAVE_DURATION = 16;
+
+export const SOLO_BARRAGE_COOLDOWN = 18;
+export const SOLO_BARRAGE_RADIUS = 1.85; // tiles
+export const SOLO_BARRAGE_BASE_DAMAGE = 68;

@@ -93,7 +93,7 @@ export const TOWER_DEFS: Record<TowerType, TowerDefinition> = {
   [TowerType.Frost]: {
     type: TowerType.Frost,
     name: 'Frost',
-    role: 'Slow + chill splash',
+    role: 'Slow + Shatter combo',
     hotkey: '3',
     cost: 60,
     accentColor: '#5ec4e8',
@@ -130,9 +130,101 @@ export const TOWER_DEFS: Record<TowerType, TowerDefinition> = {
       },
     ],
   },
+  [TowerType.Arc]: {
+    type: TowerType.Arc,
+    name: 'Tesla',
+    role: 'Chain lightning · pierces armor',
+    hotkey: '4',
+    cost: 105,
+    accentColor: '#a78bfa',
+    tiers: [
+      {
+        damage: 22,
+        range: 3.15,
+        fireRate: 1.0,
+        splashRadius: 0,
+        slowFactor: 0,
+        slowDuration: 0,
+        projectileSpeed: 9999,
+        upgradeCost: 125,
+        chainCount: 3,
+        armorPierce: 0.5,
+      },
+      {
+        damage: 38,
+        range: 3.55,
+        fireRate: 1.18,
+        splashRadius: 0,
+        slowFactor: 0,
+        slowDuration: 0,
+        projectileSpeed: 9999,
+        upgradeCost: 190,
+        chainCount: 4,
+        armorPierce: 0.65,
+      },
+      {
+        damage: 62,
+        range: 3.95,
+        fireRate: 1.38,
+        splashRadius: 0,
+        slowFactor: 0,
+        slowDuration: 0,
+        projectileSpeed: 9999,
+        upgradeCost: 0,
+        chainCount: 5,
+        armorPierce: 0.8,
+      },
+    ],
+  },
 };
 
-export const TOWER_ORDER: TowerType[] = [TowerType.Archer, TowerType.Mortar, TowerType.Frost];
+export const TOWER_ORDER: TowerType[] = [
+  TowerType.Archer,
+  TowerType.Mortar,
+  TowerType.Frost,
+  TowerType.Arc,
+];
+
+export const MP_TOWER_ORDER: TowerType[] = [
+  TowerType.Archer,
+  TowerType.Mortar,
+  TowerType.Frost,
+];
+
+/** Finds chained enemy targets starting from `primary`, jumping to nearest unhit neighbor within `jumpRadiusPx`. */
+export function findChainTargets(
+  primary: EnemyEntity,
+  allEnemies: EnemyEntity[],
+  maxCount: number,
+  jumpRadiusPx = 2.35 * TILE_SIZE,
+): EnemyEntity[] {
+  const result: EnemyEntity[] = [primary];
+  const visited = new Set<number>([primary.id]);
+  const maxDistSq = jumpRadiusPx * jumpRadiusPx;
+
+  let current = primary;
+  while (result.length < maxCount) {
+    let next: EnemyEntity | null = null;
+    let bestSq = maxDistSq;
+    for (let i = 0; i < allEnemies.length; i++) {
+      const candidate = allEnemies[i];
+      if (candidate.dead || candidate.reachedBase || visited.has(candidate.id)) continue;
+      const dx = candidate.x - current.x;
+      const dy = candidate.y - current.y;
+      const dSq = dx * dx + dy * dy;
+      if (dSq <= bestSq) {
+        bestSq = dSq;
+        next = candidate;
+      }
+    }
+    if (!next) break;
+    visited.add(next.id);
+    result.push(next);
+    current = next;
+  }
+
+  return result;
+}
 
 export function getTowerStats(tower: TowerEntity): TowerTierStats {
   return TOWER_DEFS[tower.type].tiers[tower.tier];

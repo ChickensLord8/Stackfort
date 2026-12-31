@@ -1399,6 +1399,115 @@ export class SpriteStackRenderer {
         },
         { directional: false, ao: 0.14 },
       );
+
+      // ── ARC / TESLA SPIRE (copper-and-brass conductor tower with violet-cyan capacitor rings & gleaming crown orb) ──
+      this.assets[`tower_arc_base_${tier}`] = buildStack(
+        `tower_arc_base_${tier}`,
+        70,
+        70,
+        24 + tier * 3,
+        1.14,
+        (ctx, z, _t, w, h) => {
+          const cx = w / 2;
+          const cy = h / 2;
+          if (z <= 5) {
+            // Heavy chamfered gunmetal & brass octagon plinth
+            ctx.fillStyle = z === 5 ? '#6c7685' : z % 2 === 0 ? '#3e4652' : '#4f5866';
+            drawOctagon(ctx, cx, cy, 24.5 - z * 0.45);
+            ctx.fill();
+            strokeContour(ctx, 'rgba(18, 22, 28, 0.72)', 1.25);
+            if (z === 2 || z === 3) {
+              ctx.strokeStyle = '#d4a147';
+              ctx.lineWidth = 1.6;
+              drawOctagon(ctx, cx, cy, 22.8);
+              ctx.stroke();
+            }
+          } else if (z <= 12) {
+            // Dark bronze generator housing with 4 copper cooling fins
+            const r = 17.5 - (z - 5) * 0.5;
+            ctx.fillStyle = z % 2 === 0 ? '#4d3a2c' : '#634935';
+            drawOctagon(ctx, cx, cy, r);
+            ctx.fill();
+            strokeContour(ctx, 'rgba(22, 16, 12, 0.65)', 1.15);
+            for (let i = 0; i < 4; i++) {
+              const a = (i * Math.PI) / 2 + Math.PI / 4;
+              ctx.fillStyle = '#c87c3e';
+              ctx.beginPath();
+              ctx.arc(cx + Math.cos(a) * (r + 1.5), cy + Math.sin(a) * (r + 1.5), 3.6, 0, Math.PI * 2);
+              ctx.fill();
+              strokeContour(ctx, 'rgba(30, 18, 10, 0.55)', 0.9);
+            }
+          } else {
+            // Glowing stepped insulation discs ringed with violet-cyan capacitor bands
+            const ringIdx = (z - 12) % 3;
+            const r = 12.5 + (ringIdx === 1 ? 3.2 : 0) - Math.max(0, (z - 18) * 0.4);
+            ctx.fillStyle = ringIdx === 1 ? (tier === 2 ? '#c4b5fd' : '#8b5cf6') : '#3b4252';
+            ctx.beginPath();
+            ctx.arc(cx, cy, Math.max(7, r), 0, Math.PI * 2);
+            ctx.fill();
+            strokeContour(ctx, 'rgba(20, 16, 38, 0.6)', 1.05);
+            if (ringIdx === 1) {
+              ctx.strokeStyle = tier >= 1 ? '#67e8f9' : '#a78bfa';
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.arc(cx, cy, Math.max(7, r) - 1.2, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+          }
+        },
+        { grain: 10, ao: 0.28 },
+      );
+
+      this.assets[`tower_arc_turret_${tier}`] = buildStack(
+        `tower_arc_turret_${tier}`,
+        66,
+        66,
+        20 + tier * 3,
+        1.16,
+        (ctx, z, t, w, h) => {
+          const cx = w / 2;
+          const cy = h / 2;
+          if (z <= 5) {
+            // Brass emitter collar with glowing coil ring
+            ctx.fillStyle = z >= 4 ? '#f5cb6c' : '#b8822e';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 12.5 - z * 0.4, 0, Math.PI * 2);
+            ctx.fill();
+            strokeContour(ctx, 'rgba(34, 22, 8, 0.62)', 1.1);
+            // Tier prong spires radiating outward
+            const prongs = 3 + tier;
+            for (let i = 0; i < prongs; i++) {
+              const a = (i * Math.PI * 2) / prongs;
+              const px = cx + Math.cos(a) * (13 + tier * 1.4);
+              const py = cy + Math.sin(a) * (13 + tier * 1.4);
+              ctx.fillStyle = '#e2e8f0';
+              ctx.beginPath();
+              ctx.arc(px, py, 2.2, 0, Math.PI * 2);
+              ctx.fill();
+              strokeContour(ctx, 'rgba(20, 24, 34, 0.5)', 0.8);
+            }
+          } else {
+            // Hovering luminous violet-cyan-white Tesla sphere orb
+            const ot = Math.max(0, Math.min(1, (t - 0.25) / 0.75));
+            const maxR = 10.2 + tier * 1.6;
+            const r = Math.max(1.8, Math.sin(ot * Math.PI) * maxR);
+            ctx.fillStyle =
+              ot > 0.78 ? '#f8fafc' : ot > 0.5 ? '#a5f3fc' : ot > 0.24 ? '#a78bfa' : '#6d28d9';
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.fill();
+            strokeContour(ctx, 'rgba(30, 16, 68, 0.55)', 1.0);
+            if (tier >= 1 && z === 13 + tier) {
+              ctx.strokeStyle = '#67e8f9';
+              ctx.lineWidth = 1.8;
+              ctx.beginPath();
+              ctx.arc(cx, cy, 15.5 + tier, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+          }
+        },
+        { directional: false, ao: 0.12 },
+      );
     }
 
     // ── FORTIFIED CASTLE BASE (heroic royal citadel keep with machicolated turrets, drawbridge, courtyard well & gilded spires) ──
@@ -2619,6 +2728,267 @@ export class SpriteStackRenderer {
         }
       },
       { grain: 30, ao: 0.4 },
+    );
+
+    // ── ENEMY: BROODMOTHER SPLITTER (plum-armored beetle queen carrying glowing violet egg pods) ──
+    this.assets['enemy_splitter'] = buildStack(
+      'enemy_splitter',
+      54,
+      54,
+      20,
+      1.2,
+      (ctx, z, _t, w, h) => {
+        const cx = w / 2;
+        const cy = h / 2;
+        if (z <= 4) {
+          ctx.strokeStyle = '#3b0764';
+          ctx.lineWidth = 2.6;
+          ctx.lineCap = 'round';
+          for (const ox of [-7, 0, 7]) {
+            for (const sy of [-1, 1]) {
+              ctx.beginPath();
+              ctx.moveTo(cx + ox, cy + sy * 8);
+              ctx.lineTo(cx + ox + (ox === 0 ? 0 : ox > 0 ? 2 : -2), cy + sy * 15);
+              ctx.stroke();
+            }
+          }
+        } else if (z <= 13) {
+          const flare = z < 9 ? 1.5 : 0;
+          ctx.fillStyle = z >= 11 ? '#9333ea' : z % 2 === 0 ? '#581c87' : '#6b21a8';
+          ctx.beginPath();
+          ctx.ellipse(cx - 1.5, cy, 13.5 + flare * 0.6, 12.2 + flare * 0.6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          strokeContour(ctx, 'rgba(28, 6, 44, 0.66)', 1.2);
+          if (z >= 6 && z <= 9) {
+            ctx.fillStyle = '#f59e0b';
+            for (const sy of [-1, 1]) {
+              ctx.beginPath();
+              ctx.moveTo(cx + 11, cy + sy * 5.2);
+              ctx.lineTo(cx + 17.5, cy + sy * 2.2);
+              ctx.lineTo(cx + 11, cy + sy * 1.4);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+          if (z === 10) {
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(cx + 10.5, cy - 3.6, 1.8, 0, Math.PI * 2);
+            ctx.arc(cx + 10.5, cy + 3.6, 1.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          const et = (z - 13) / 6;
+          const pr = Math.max(1.6, Math.sin(et * Math.PI) * 5.2 + 1.4);
+          const pods = [
+            { ox: -5.5, oy: -4.2 },
+            { ox: -5.5, oy: 4.2 },
+            { ox: 1.5, oy: 0 },
+          ];
+          for (const p of pods) {
+            ctx.fillStyle = z >= 18 ? '#fae8ff' : z >= 16 ? '#f0abfc' : '#d946ef';
+            ctx.beginPath();
+            ctx.arc(cx + p.ox, cy + p.oy, pr, 0, Math.PI * 2);
+            ctx.fill();
+            strokeContour(ctx, 'rgba(64, 12, 74, 0.5)', 0.85);
+          }
+        }
+      },
+      { grain: 10, ao: 0.28 },
+    );
+
+    // ── ENEMY: PHANTOM WRAITH (hovering ethereal indigo-cyan spirit flanker with trailing cloak wisps) ──
+    this.assets['enemy_wraith'] = buildStack(
+      'enemy_wraith',
+      48,
+      48,
+      24,
+      1.18,
+      (ctx, z, _t, w, h) => {
+        const cx = w / 2;
+        const cy = h / 2;
+        if (z <= 5) {
+          ctx.fillStyle = z % 2 === 0 ? 'rgba(56, 189, 248, 0.62)' : 'rgba(99, 102, 241, 0.68)';
+          ctx.beginPath();
+          ctx.ellipse(cx - 5 - (5 - z) * 1.1, cy, 8.5, 6.2 - z * 0.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (z <= 15) {
+          const r = 9.5 - (z - 5) * 0.25;
+          ctx.fillStyle = z >= 13 ? '#4338ca' : z % 2 === 0 ? '#1e1b4b' : '#312e81';
+          ctx.beginPath();
+          ctx.ellipse(cx - 1, cy, r * 1.08, r * 0.96, 0, 0, Math.PI * 2);
+          ctx.fill();
+          strokeContour(ctx, 'rgba(56, 189, 248, 0.52)', 1.05);
+          if (z >= 10 && z <= 13) {
+            for (const sy of [-1, 1]) {
+              ctx.fillStyle = '#38bdf8';
+              drawRoundedRect(ctx, cx - 2, cy + sy * 9 - 2, 13, 3.8, 1.8);
+              ctx.fill();
+            }
+          }
+        } else if (z <= 21) {
+          const ht = (z - 15) / 6;
+          ctx.fillStyle = z >= 19 ? '#67e8f9' : '#3730a3';
+          ctx.beginPath();
+          ctx.arc(cx - ht * 4, cy, Math.max(2.2, 7.2 - ht * 3.4), 0, Math.PI * 2);
+          ctx.fill();
+          strokeContour(ctx, 'rgba(14, 165, 233, 0.55)', 0.9);
+          if (z === 17) {
+            ctx.fillStyle = '#e0f2fe';
+            ctx.beginPath();
+            ctx.arc(cx + 4.4, cy, 4.2, -Math.PI * 0.45, Math.PI * 0.45);
+            ctx.fill();
+            ctx.fillStyle = '#0891b2';
+            ctx.beginPath();
+            ctx.arc(cx + 5.6, cy - 1.8, 1.3, 0, Math.PI * 2);
+            ctx.arc(cx + 5.6, cy + 1.8, 1.3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          ctx.fillStyle = z === 23 ? '#ecfeff' : '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(cx - 2, cy, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      },
+      { grain: 6, ao: 0.16 },
+    );
+
+    // ── ENEMY: SHIELDBEARER BULWARK (steel bastion knight wielding a wide curved cyan energy kite shield) ──
+    this.assets['enemy_bulwark'] = buildStack(
+      'enemy_bulwark',
+      54,
+      54,
+      23,
+      1.24,
+      (ctx, z, _t, w, h) => {
+        const cx = w / 2;
+        const cy = h / 2;
+        if (z <= 5) {
+          ctx.fillStyle = '#1e293b';
+          drawRoundedRect(ctx, cx - 5, cy - 10, 10, 7, 2.5);
+          ctx.fill();
+          drawRoundedRect(ctx, cx - 5, cy + 3, 10, 7, 2.5);
+          ctx.fill();
+        } else if (z <= 15) {
+          ctx.fillStyle = z >= 13 ? '#64748b' : z % 2 === 0 ? '#334155' : '#475569';
+          ctx.beginPath();
+          ctx.ellipse(cx - 2, cy, 10.6, 12.6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          strokeContour(ctx, 'rgba(15, 23, 42, 0.72)', 1.2);
+          if (z >= 10) {
+            for (const sy of [-1, 1]) {
+              ctx.fillStyle = '#94a3b8';
+              ctx.beginPath();
+              ctx.arc(cx - 2, cy + sy * 12.2, 5.2, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#22d3ee';
+              ctx.beginPath();
+              ctx.arc(cx - 2, cy + sy * 12.2, 2.4, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          ctx.fillStyle = '#0e7490';
+          drawRoundedRect(ctx, cx + 8, cy - 14.5, 6.2, 29, 3.2);
+          ctx.fill();
+          ctx.fillStyle = z >= 12 ? '#67e8f9' : '#06b6d4';
+          drawRoundedRect(ctx, cx + 9.2, cy - 12.5, 4.2, 25, 2.4);
+          ctx.fill();
+          strokeContour(ctx, 'rgba(8, 51, 68, 0.7)', 1.0);
+          if (z >= 9 && z <= 12) {
+            ctx.fillStyle = '#ecfeff';
+            ctx.fillRect(cx + 12.2, cy - 3.5, 2.4, 7);
+          }
+        } else if (z <= 20) {
+          ctx.fillStyle = z >= 19 ? '#cbd5e1' : '#64748b';
+          ctx.beginPath();
+          ctx.arc(cx - 1, cy, 7.6, 0, Math.PI * 2);
+          ctx.fill();
+          strokeContour(ctx, 'rgba(15, 23, 42, 0.65)', 1.1);
+          if (z === 17) {
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(cx + 3.5, cy - 4.4, 3.2, 8.8);
+            ctx.fillStyle = '#67e8f9';
+            ctx.fillRect(cx + 4.8, cy - 3.6, 1.8, 7.2);
+          }
+        } else {
+          ctx.fillStyle = z === 22 ? '#cffafe' : '#06b6d4';
+          drawRoundedRect(ctx, cx - 7, cy - 2, 12, 4, 2);
+          ctx.fill();
+        }
+      },
+      { grain: 10, ao: 0.3 },
+    );
+
+    // ── ENEMY: WARLORD BANNERMAN (crimson-and-gold champion bearing a tall fluttering scarlet war standard) ──
+    this.assets['enemy_warlord'] = buildStack(
+      'enemy_warlord',
+      58,
+      58,
+      28,
+      1.28,
+      (ctx, z, _t, w, h) => {
+        const cx = w / 2;
+        const cy = h / 2;
+        if (z <= 5) {
+          ctx.fillStyle = '#450a0a';
+          drawRoundedRect(ctx, cx - 5.5, cy - 11.5, 11.5, 7.8, 2.6);
+          ctx.fill();
+          drawRoundedRect(ctx, cx - 5.5, cy + 3.7, 11.5, 7.8, 2.6);
+          ctx.fill();
+        } else if (z <= 16) {
+          ctx.fillStyle = z % 2 === 0 ? '#991b1b' : '#b91c1c';
+          drawRoundedRect(ctx, cx - 15, cy - 13.5, 12, 27, 4.5);
+          ctx.fill();
+          ctx.fillStyle = z >= 14 ? '#f59e0b' : z % 2 === 0 ? '#7f1d1d' : '#dc2626';
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, 11.6, 13.8, 0, 0, Math.PI * 2);
+          ctx.fill();
+          strokeContour(ctx, 'rgba(42, 8, 8, 0.7)', 1.25);
+          if (z >= 11) {
+            for (const sy of [-1, 1]) {
+              ctx.fillStyle = '#fbbf24';
+              ctx.beginPath();
+              ctx.arc(cx - 1, cy + sy * 14, 6.2, 0, Math.PI * 2);
+              ctx.fill();
+              strokeContour(ctx, 'rgba(48, 22, 4, 0.65)', 1.0);
+            }
+          }
+          ctx.fillStyle = '#d4a147';
+          ctx.beginPath();
+          ctx.arc(cx - 9.5, cy + 10.5, 2.4, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (z <= 21) {
+          ctx.fillStyle = z >= 20 ? '#fde047' : '#d97706';
+          ctx.beginPath();
+          ctx.arc(cx + 0.5, cy, 8.2, 0, Math.PI * 2);
+          ctx.fill();
+          strokeContour(ctx, 'rgba(42, 18, 4, 0.65)', 1.1);
+          if (z === 18) {
+            ctx.fillStyle = '#1f0b08';
+            ctx.fillRect(cx + 5, cy - 4.8, 3.2, 9.6);
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(cx + 6, cy - 3.2, 1.8, 2);
+            ctx.fillRect(cx + 6, cy + 1.2, 1.8, 2);
+          }
+          ctx.fillStyle = '#eab308';
+          ctx.beginPath();
+          ctx.arc(cx - 9.5, cy + 10.5, 2.1, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.arc(cx - 9.5, cy + 10.5, 2.4, 0, Math.PI * 2);
+          ctx.fill();
+          if (z >= 22 && z <= 26) {
+            ctx.fillStyle = z === 24 ? '#fde047' : '#ef4444';
+            drawRoundedRect(ctx, cx - 22, cy + 8.5, 13, 4.2, 1.6);
+            ctx.fill();
+            strokeContour(ctx, 'rgba(64, 12, 8, 0.55)', 0.85);
+          }
+        }
+      },
+      { grain: 12, ao: 0.34 },
     );
 
     // ── SCENERY: REALISTIC CONIFER PINES (bright sunlit serrated needle boughs + bark trunk) ──

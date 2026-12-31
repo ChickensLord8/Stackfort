@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { TOWER_DEFS, TOWER_ORDER } from '../entities/towers';
+import { MP_TOWER_ORDER, TOWER_DEFS } from '../entities/towers';
 import { MpHudState } from '../core/mpEngine';
 import {
   ARENA_MAPS,
@@ -462,7 +462,7 @@ export function MpHudOverlay({
 
             {/* Balanced 4-col grid on phones, horizontal strip on desktop */}
             <div className="grid grid-cols-4 sm:flex items-stretch gap-1.5">
-              {TOWER_ORDER.map((type) => {
+              {MP_TOWER_ORDER.map((type) => {
                 const def = TOWER_DEFS[type];
                 const selected = mp.selectedBuildTower === type;
                 const affordable = m.defenderGold >= def.cost;

@@ -101,9 +101,9 @@ service cloud.firestore {
 
     function isValidMapCleared(maps) {
       return maps is list
-        && maps.size() <= 3
+        && maps.size() <= 5
         && (maps.size() == 0 || maps[0] is string)
-        && maps.hasOnly(['valley', 'twin_pillars', 'canyon']);
+        && maps.hasOnly(['valley', 'twin_pillars', 'canyon', 'fortress_pass', 'crossroads']);
     }
 
     function isValidPlayerProfile(data) {
@@ -143,7 +143,7 @@ service cloud.firestore {
         && data.displayName.size() >= 1
         && data.displayName.size() <= 28
         && data.preferredMapId is string
-        && data.preferredMapId in ['valley', 'twin_pillars', 'canyon']
+        && data.preferredMapId in ['valley', 'twin_pillars', 'canyon', 'fortress_pass', 'crossroads']
         && data.bestWave is int
         && data.bestWave >= 0
         && data.bestWave <= 999

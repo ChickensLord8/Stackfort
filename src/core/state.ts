@@ -1,4 +1,10 @@
-import { GamePhase, HudSnapshot, INITIAL_GOLD, INITIAL_LIVES } from '../types';
+import {
+  GamePhase,
+  HudSnapshot,
+  INITIAL_GOLD,
+  INITIAL_LIVES,
+  SOLO_BARRAGE_COOLDOWN,
+} from '../types';
 
 export function mapPhaseToBodyState(phase: GamePhase): 'title' | 'playing' | 'paused' | 'gameover' {
   switch (phase) {
@@ -23,6 +29,7 @@ export function createInitialHudSnapshot(totalWaves: number, bestWave: number): 
     gold: INITIAL_GOLD,
     wave: 0,
     totalWaves,
+    endlessMode: false,
     waveActive: false,
     autoWave: false,
     betweenWaveTimer: 0,
@@ -33,6 +40,9 @@ export function createInitialHudSnapshot(totalWaves: number, bestWave: number): 
     muted: false,
     selectedBuildTower: null,
     selectedTower: null,
+    barrageCooldown: 0,
+    barrageMaxCooldown: SOLO_BARRAGE_COOLDOWN,
+    barrageAiming: false,
     pathLength: 0,
     enemiesDefeated: 0,
     totalGoldEarned: INITIAL_GOLD,
@@ -44,6 +54,7 @@ export function createInitialHudSnapshot(totalWaves: number, bestWave: number): 
     nextWaveTitle: '',
     nextWaveSummary: '',
     nextWaveIsBoss: false,
+    nextWaveModifier: 'standard',
   };
 }
 

@@ -17,26 +17,35 @@ import {
   buildSpawnSchedule,
   calculateEarlySendBonus,
   formatWaveSummary,
+  generateEndlessWave,
   getActLabel,
   getEnemyHpScale,
   getTotalWaveEnemies,
   getWaveDefinition,
+  getWaveModifierLabel,
   WAVES,
 } from './world/waves';
 import {
   canUpgradeTower,
+  findChainTargets,
   getSellRefund,
   getTowerStats,
+  MP_TOWER_ORDER,
   rotateAngleToward,
   selectTargetEnemy,
   TOWER_DEFS,
+  TOWER_ORDER,
 } from './entities/towers';
 import {
+  applyShieldedDamage,
   applySlowDebuff,
+  ARMOR_SHRED_PENALTY,
   calculateMitigatedDamage,
   ENEMY_DEFS,
+  getEffectiveArmor,
   getEffectiveEnemySpeed,
   isBossEnemy,
+  isFrostShatterCombo,
 } from './entities/enemies';
 import {
   ARENA_MAP_ORDER,
@@ -234,8 +243,8 @@ test('armor mitigation keeps at least 20% damage floor and slow debuff respects 
   assert.ok(getEffectiveEnemySpeed(boss) > getEffectiveEnemySpeed(enemy));
 });
 
-test('25-wave campaign covers all 8 enemies with overlapping sorted spawn schedules', () => {
-  assert.equal(WAVES.length, 25);
+test('35-wave campaign covers all 12 enemies across 5 Acts with Endless generator', () => {
+  assert.equal(WAVES.length, 35);
 
   const seenTypes = new Set<EnemyType>();
   let prevScale = 0;
@@ -262,26 +271,81 @@ test('25-wave campaign covers all 8 enemies with overlapping sorted spawn schedu
     prevScale = scale;
   }
 
-  // Every single enemy archetype defined in ENEMY_DEFS should appear in the campaign
+  // Every single enemy archetype defined in ENEMY_DEFS should appear in the 35-wave campaign
   for (const type of Object.values(EnemyType)) {
     assert.ok(ENEMY_DEFS[type], `Missing ENEMY_DEFS entry for ${type}`);
-    assert.ok(seenTypes.has(type), `Enemy type ${type} never spawned in 25-wave campaign`);
+    assert.ok(seenTypes.has(type), `Enemy type ${type} never spawned in 35-wave campaign`);
   }
 
   assert.equal(isBossEnemy(EnemyType.Boss), true);
   assert.equal(isBossEnemy(EnemyType.Titan), true);
+  assert.equal(isBossEnemy(EnemyType.Warlord), false);
   assert.equal(isBossEnemy(EnemyType.Tank), false);
   assert.equal(getActLabel(1), 'Act I');
   assert.equal(getActLabel(10), 'Act II');
-  assert.equal(getActLabel(15), 'Act III');
-  assert.equal(getActLabel(25), 'Act IV');
+  assert.equal(getActLabel(16), 'Act III');
+  assert.equal(getActLabel(24), 'Act IV');
+  assert.equal(getActLabel(35), 'Act V');
+  assert.equal(getActLabel(36), 'Endless');
 
-  const w25 = getWaveDefinition(25)!;
-  assert.ok(formatWaveSummary(w25).includes('Titan'));
-  assert.ok(formatWaveSummary(w25).includes('Boss'));
+  const w35 = getWaveDefinition(35)!;
+  assert.ok(formatWaveSummary(w35).includes('Titan'));
+  assert.ok(formatWaveSummary(w35).includes('Boss'));
+
+  // Endless mode returns escalating waves beyond WAVES.length
+  assert.equal(getWaveDefinition(36, false), null);
+  const w36 = getWaveDefinition(36, true)!;
+  assert.equal(w36.waveNumber, 36);
+  assert.ok(getTotalWaveEnemies(w36) > 30);
+  assert.ok(getEnemyHpScale(36) > getEnemyHpScale(35));
+  assert.equal(generateEndlessWave(40).title, 'Endless Siege 40');
+  assert.equal(getWaveModifierLabel('haste'), 'Swift');
+  assert.equal(getWaveModifierLabel('standard'), '');
 
   assert.equal(calculateEarlySendBonus(0, 16, 2), 0);
   assert.ok(calculateEarlySendBonus(16, 16, 2) > calculateEarlySendBonus(8, 16, 2));
+});
+
+test('new combat mechanics: shield absorption, armor shred, frost shatter, and chain lightning', () => {
+  assert.equal(TOWER_ORDER.includes(TowerType.Arc), true);
+  assert.equal(MP_TOWER_ORDER.includes(TowerType.Arc), false);
+  assert.equal(MP_TOWER_ORDER.length, 3);
+
+  // Armor shred + piercing
+  assert.equal(getEffectiveArmor({ armor: 10, armorShredTimer: 0 }, 0), 10);
+  assert.equal(getEffectiveArmor({ armor: 10, armorShredTimer: 2 }, 0), 10 - ARMOR_SHRED_PENALTY);
+  assert.equal(getEffectiveArmor({ armor: 10, armorShredTimer: 0 }, 0.5), 5);
+  assert.equal(getEffectiveArmor({ armor: 10, armorShredTimer: 2 }, 0.5), (10 - ARMOR_SHRED_PENALTY) * 0.5);
+
+  // Frost Shatter combo triggers strictly on Mortar hitting slowed enemies
+  assert.equal(isFrostShatterCombo('mortar', 1.2), true);
+  assert.equal(isFrostShatterCombo('mortar', 0), false);
+  assert.equal(isFrostShatterCombo('arrow', 1.2), false);
+
+  // Regenerating shield absorbs before overflowing into HP
+  const shielded = { hp: 100, shield: 40, maxShield: 40, shieldDelayTimer: 0 };
+  const hit1 = applyShieldedDamage(shielded, 25, 3.2);
+  assert.equal(hit1.shieldAbsorbed, 25);
+  assert.equal(hit1.hpDamage, 0);
+  assert.equal(hit1.shieldBroken, false);
+  assert.equal(shielded.shield, 15);
+  assert.equal(shielded.shieldDelayTimer, 3.2);
+  const hit2 = applyShieldedDamage(shielded, 35, 3.2);
+  assert.equal(hit2.shieldAbsorbed, 15);
+  assert.equal(hit2.hpDamage, 20);
+  assert.equal(hit2.shieldBroken, true);
+  assert.equal(shielded.hp, 80);
+
+  // Tesla chain lightning jumps nearest unhit neighbors inside jump radius
+  const e1 = makeEnemy(1, 0, 0, 100, 100);
+  const e2 = makeEnemy(2, 60, 0, 100, 90);
+  const e3 = makeEnemy(3, 120, 0, 100, 80);
+  const eFar = makeEnemy(4, 600, 0, 100, 10);
+  const chained = findChainTargets(e1, [e1, e2, e3, eFar], 4, 100);
+  assert.deepEqual(
+    chained.map((e) => e.id),
+    [1, 2, 3],
+  );
 });
 
 test('multiplayer unit cards, siege phases, and sanitization helpers work properly', () => {
@@ -337,11 +401,19 @@ test('multiplayer emotes, siege phase timeline, and series score swap work clean
   assert.deepEqual(swapSeriesScores(2, 1, true), { defenderWins: 1, attackerWins: 2 });
 });
 
-test('all 3 arena maps have unique ids, valid baseline paths, and anti-block safety', () => {
-  assert.deepEqual(ARENA_MAP_ORDER, ['valley', 'twin_pillars', 'canyon']);
+test('all 5 arena maps have unique ids, valid baseline paths, and anti-block safety', () => {
+  assert.deepEqual(ARENA_MAP_ORDER, [
+    'valley',
+    'twin_pillars',
+    'canyon',
+    'fortress_pass',
+    'crossroads',
+  ]);
   assert.equal(isValidMapId('valley'), true);
   assert.equal(isValidMapId('twin_pillars'), true);
   assert.equal(isValidMapId('canyon'), true);
+  assert.equal(isValidMapId('fortress_pass'), true);
+  assert.equal(isValidMapId('crossroads'), true);
   assert.equal(isValidMapId('volcano'), false);
 
   const signatures = new Set<string>();
@@ -368,7 +440,7 @@ test('all 3 arena maps have unique ids, valid baseline paths, and anti-block saf
     const sig = map.tiles.map((row) => row.join('')).join('|');
     signatures.add(sig);
   }
-  assert.equal(signatures.size, 3, 'All 3 maps should have distinct tile layouts');
+  assert.equal(signatures.size, 5, 'All 5 maps should have distinct tile layouts');
 });
 
 test('mutual rematch voting waits for both seats and swaps only when both agree', () => {
@@ -543,7 +615,7 @@ test('player profile sanitization, win<=games invariants, merges, and rank progr
     totalGoldEarned: 25000,
     mpWins: 8,
     mpMatches: 10,
-    mapCleared: ['valley', 'twin_pillars', 'canyon'],
+    mapCleared: ['valley', 'twin_pillars', 'canyon', 'fortress_pass', 'crossroads'],
   });
   assert.equal(maxRank.title, 'Grand Sovereign');
   assert.equal(maxRank.nextTierXp, null);

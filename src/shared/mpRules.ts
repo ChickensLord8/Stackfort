@@ -242,7 +242,7 @@ export function swapSeriesScores(
     : { defenderWins, attackerWins };
 }
 
-export type MapId = 'valley' | 'twin_pillars' | 'canyon';
+export type MapId = 'valley' | 'twin_pillars' | 'canyon' | 'fortress_pass' | 'crossroads';
 
 export interface ArenaMapDef {
   id: MapId;
@@ -270,12 +270,36 @@ export const ARENA_MAPS: Record<MapId, ArenaMapDef> = {
     shortName: 'Gorge',
     tagline: 'Narrow river crossings create sharp double choke points',
   },
+  fortress_pass: {
+    id: 'fortress_pass',
+    name: 'Serpent Pass',
+    shortName: 'Serpent',
+    tagline: 'Sunlit sandstone mesas carve a winding desert S-curve',
+  },
+  crossroads: {
+    id: 'crossroads',
+    name: 'Ashen Crossroads',
+    shortName: 'Crossroads',
+    tagline: 'Twin lava pools and obsidian pillars form three lanes',
+  },
 };
 
-export const ARENA_MAP_ORDER: MapId[] = ['valley', 'twin_pillars', 'canyon'];
+export const ARENA_MAP_ORDER: MapId[] = [
+  'valley',
+  'twin_pillars',
+  'canyon',
+  'fortress_pass',
+  'crossroads',
+];
 
 export function isValidMapId(value: unknown): value is MapId {
-  return value === 'valley' || value === 'twin_pillars' || value === 'canyon';
+  return (
+    value === 'valley' ||
+    value === 'twin_pillars' ||
+    value === 'canyon' ||
+    value === 'fortress_pass' ||
+    value === 'crossroads'
+  );
 }
 
 export interface RematchVote {

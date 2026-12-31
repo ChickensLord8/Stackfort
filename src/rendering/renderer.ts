@@ -7,6 +7,7 @@ import {
   GRID_COLS,
   GRID_ROWS,
   GridCoord,
+  LightningArcEffect,
   ProjectileEntity,
   TILE_SIZE,
   TileType,
@@ -39,6 +40,7 @@ export interface RenderState {
   baseHitFlash: number;
   barrageAimWorld?: { x: number; y: number } | null;
   barrageRadiusPx?: number;
+  lightningArcs?: LightningArcEffect[];
 }
 
 interface DrawItem {
@@ -231,35 +233,61 @@ export class GameRenderer {
           const cliffShadow = wfNorth < 0.48 && wf > 0.48 ? clamp((0.52 - wfNorth) * 1.8, 0, 1) * 0.34 : 0;
 
           if (cliffShadow > 0.02) {
-            sd[idx] = map.id === 'canyon' ? 6 : 10;
-            sd[idx + 1] = map.id === 'canyon' ? 20 : 28;
-            sd[idx + 2] = map.id === 'canyon' ? 30 : 38;
+            sd[idx] = map.id === 'crossroads' ? 48 : map.id === 'canyon' ? 6 : 10;
+            sd[idx + 1] = map.id === 'crossroads' ? 18 : map.id === 'canyon' ? 20 : 28;
+            sd[idx + 2] = map.id === 'crossroads' ? 12 : map.id === 'canyon' ? 30 : 38;
             sd[idx + 3] = Math.round(cliffShadow * 255);
           } else if (shoreGlow > 0.04) {
-            // Turquoise shallow shelf glowing over river sand + crisp organic white foam hug along bank curve
-            const foamHug = wf > 0.495 && wf < 0.565 ? Math.exp(-Math.pow((wf - 0.53) / 0.024, 2)) : 0;
-            const sr =
-              map.id === 'twin_pillars'
-                ? lerpChannel(72, 148, shoreGlow)
-                : map.id === 'canyon'
-                  ? lerpChannel(32, 92, shoreGlow)
-                  : lerpChannel(56, 118, shoreGlow);
-            const sg =
-              map.id === 'twin_pillars'
-                ? lerpChannel(152, 198, shoreGlow)
-                : map.id === 'canyon'
-                  ? lerpChannel(138, 190, shoreGlow)
-                  : lerpChannel(158, 206, shoreGlow);
-            const sb =
-              map.id === 'twin_pillars'
-                ? lerpChannel(158, 174, shoreGlow)
-                : map.id === 'canyon'
-                  ? lerpChannel(166, 198, shoreGlow)
-                  : lerpChannel(176, 198, shoreGlow);
-            sd[idx] = lerpChannel(sr, 238, foamHug * 0.85);
-            sd[idx + 1] = lerpChannel(sg, 250, foamHug * 0.85);
-            sd[idx + 2] = lerpChannel(sb, 255, foamHug * 0.85);
-            sd[idx + 3] = Math.round(clamp(shoreGlow * 145 + foamHug * 150, 0, 255));
+            if (map.id === 'crossroads') {
+              // Glowing molten amber-orange ember rim inside volcanic pools
+              const crust = wf > 0.495 && wf < 0.57 ? Math.exp(-Math.pow((wf - 0.53) / 0.025, 2)) : 0;
+              const sr = lerpChannel(180, 255, shoreGlow);
+              const sg = lerpChannel(62, 168, shoreGlow);
+              const sb = lerpChannel(16, 48, shoreGlow);
+              sd[idx] = lerpChannel(sr, 255, crust * 0.7);
+              sd[idx + 1] = lerpChannel(sg, 224, crust * 0.7);
+              sd[idx + 2] = lerpChannel(sb, 110, crust * 0.7);
+              sd[idx + 3] = Math.round(clamp(shoreGlow * 195 + crust * 180, 0, 255));
+            } else {
+              // Turquoise shallow shelf glowing over river sand + crisp organic white foam hug along bank curve
+              const foamHug = wf > 0.495 && wf < 0.565 ? Math.exp(-Math.pow((wf - 0.53) / 0.024, 2)) : 0;
+              const sr =
+                map.id === 'twin_pillars'
+                  ? lerpChannel(72, 148, shoreGlow)
+                  : map.id === 'canyon'
+                    ? lerpChannel(32, 92, shoreGlow)
+                    : map.id === 'fortress_pass'
+                      ? lerpChannel(48, 128, shoreGlow)
+                      : lerpChannel(56, 118, shoreGlow);
+              const sg =
+                map.id === 'twin_pillars'
+                  ? lerpChannel(152, 198, shoreGlow)
+                  : map.id === 'canyon'
+                    ? lerpChannel(138, 190, shoreGlow)
+                    : map.id === 'fortress_pass'
+                      ? lerpChannel(168, 212, shoreGlow)
+                      : lerpChannel(158, 206, shoreGlow);
+              const sb =
+                map.id === 'twin_pillars'
+                  ? lerpChannel(158, 174, shoreGlow)
+                  : map.id === 'canyon'
+                    ? lerpChannel(166, 198, shoreGlow)
+                    : map.id === 'fortress_pass'
+                      ? lerpChannel(162, 186, shoreGlow)
+                      : lerpChannel(176, 198, shoreGlow);
+              sd[idx] = lerpChannel(sr, 238, foamHug * 0.85);
+              sd[idx + 1] = lerpChannel(sg, 250, foamHug * 0.85);
+              sd[idx + 2] = lerpChannel(sb, 255, foamHug * 0.85);
+              sd[idx + 3] = Math.round(clamp(shoreGlow * 145 + foamHug * 150, 0, 255));
+            }
+          } else if (map.id === 'crossroads' && wf > 0.62) {
+            // Molten ember pool core
+            const deepT = clamp((wf - 0.62) / 0.34, 0, 1);
+            const magma = smoothNoise(x * 0.05, y * 0.05);
+            sd[idx] = Math.round(lerp(195, 255, magma * deepT));
+            sd[idx + 1] = Math.round(lerp(58, 146, magma * deepT));
+            sd[idx + 2] = Math.round(lerp(14, 34, magma * deepT));
+            sd[idx + 3] = Math.round(lerp(150, 225, deepT));
           } else if (map.id === 'canyon' && wf > 0.72) {
             // Deep emerald-sapphire abyss core inside the central gorge pond
             const deepT = clamp((wf - 0.72) / 0.25, 0, 1);
@@ -290,6 +318,16 @@ export class GameRenderer {
           r = lerp(58, 86, macro);
           g = lerp(112, 144, macro);
           b = lerp(66, 92, macro);
+        } else if (map.id === 'fortress_pass') {
+          // Sun-baked sandstone desert dunes (warm golden-terracotta)
+          r = lerp(194, 224, macro);
+          g = lerp(160, 188, macro);
+          b = lerp(104, 128, macro);
+        } else if (map.id === 'crossroads') {
+          // Sunlit volcanic slate plateau (kept mid-value so towers & units pop crisply!)
+          r = lerp(82, 108, macro);
+          g = lerp(78, 98, macro);
+          b = lerp(76, 94, macro);
         }
 
         // Warm golden sunlit patches across center meadow
@@ -302,16 +340,22 @@ export class GameRenderer {
         g += sunPatch * (map.id === 'canyon' ? 18 : 22);
         b += sunPatch * (map.id === 'canyon' ? 10 : 4);
 
-        // Subtle cool moss/clover tint near shaded tree/river edges
+        // Subtle cool moss/clover tint near shaded tree/river edges (or warm scorch near volcanic ember pools)
         const dampRim = clamp((wf - 0.14) / 0.28, 0, 1);
-        r -= dampRim * 14;
-        g -= dampRim * 10;
-        b += dampRim * 3;
+        if (map.id === 'crossroads') {
+          r += dampRim * 18;
+          g -= dampRim * 8;
+          b -= dampRim * 14;
+        } else {
+          r -= dampRim * 14;
+          g -= dampRim * 10;
+          b += dampRim * 3;
+        }
 
-        // Fine grass blade texture noise
+        // Fine grass blade / sand / basalt texture noise
         const grain = (detail - 0.5) * 18 + (micro - 0.5) * 8;
         r += grain * 0.85;
-        g += grain * 1.05;
+        g += grain * (map.id === 'crossroads' ? 0.8 : 1.05);
         b += grain * 0.6;
 
         // Sandy/muddy layered riverbank slope (northern bank shows stratified clay cliff wall facing south!)
@@ -321,17 +365,98 @@ export class GameRenderer {
           const bankT = clamp((wf - 0.30) / 0.19, 0, 1);
           if (isSouthFacingCliff) {
             // Layered earth/rock cliff: biome-tailored strata & dark wet undercut
-            let cr = map.id === 'twin_pillars' ? 196 : map.id === 'canyon' ? 104 : 180;
-            let cg = map.id === 'twin_pillars' ? 148 : map.id === 'canyon' ? 116 : 152;
-            let cb = map.id === 'twin_pillars' ? 92 : map.id === 'canyon' ? 120 : 104;
+            let cr =
+              map.id === 'twin_pillars'
+                ? 196
+                : map.id === 'canyon'
+                  ? 104
+                  : map.id === 'fortress_pass'
+                    ? 192
+                    : map.id === 'crossroads'
+                      ? 84
+                      : 180;
+            let cg =
+              map.id === 'twin_pillars'
+                ? 148
+                : map.id === 'canyon'
+                  ? 116
+                  : map.id === 'fortress_pass'
+                    ? 124
+                    : map.id === 'crossroads'
+                      ? 72
+                      : 152;
+            let cb =
+              map.id === 'twin_pillars'
+                ? 92
+                : map.id === 'canyon'
+                  ? 120
+                  : map.id === 'fortress_pass'
+                    ? 76
+                    : map.id === 'crossroads'
+                      ? 66
+                      : 104;
             if (wf > 0.43) {
-              cr = map.id === 'twin_pillars' ? 110 : map.id === 'canyon' ? 44 : 92;
-              cg = map.id === 'twin_pillars' ? 72 : map.id === 'canyon' ? 56 : 71;
-              cb = map.id === 'twin_pillars' ? 42 : map.id === 'canyon' ? 62 : 49;
+              cr =
+                map.id === 'twin_pillars'
+                  ? 110
+                  : map.id === 'canyon'
+                    ? 44
+                    : map.id === 'fortress_pass'
+                      ? 122
+                      : map.id === 'crossroads'
+                        ? 48
+                        : 92;
+              cg =
+                map.id === 'twin_pillars'
+                  ? 72
+                  : map.id === 'canyon'
+                    ? 56
+                    : map.id === 'fortress_pass'
+                      ? 76
+                      : map.id === 'crossroads'
+                        ? 34
+                        : 71;
+              cb =
+                map.id === 'twin_pillars'
+                  ? 42
+                  : map.id === 'canyon'
+                    ? 62
+                    : map.id === 'fortress_pass'
+                      ? 44
+                      : map.id === 'crossroads'
+                        ? 30
+                        : 49;
             } else if (wf > 0.37) {
-              cr = map.id === 'twin_pillars' ? 156 : map.id === 'canyon' ? 72 : 138;
-              cg = map.id === 'twin_pillars' ? 106 : map.id === 'canyon' ? 86 : 108;
-              cb = map.id === 'twin_pillars' ? 60 : map.id === 'canyon' ? 92 : 73;
+              cr =
+                map.id === 'twin_pillars'
+                  ? 156
+                  : map.id === 'canyon'
+                    ? 72
+                    : map.id === 'fortress_pass'
+                      ? 162
+                      : map.id === 'crossroads'
+                        ? 68
+                        : 138;
+              cg =
+                map.id === 'twin_pillars'
+                  ? 106
+                  : map.id === 'canyon'
+                    ? 86
+                    : map.id === 'fortress_pass'
+                      ? 102
+                      : map.id === 'crossroads'
+                        ? 50
+                        : 108;
+              cb =
+                map.id === 'twin_pillars'
+                  ? 60
+                  : map.id === 'canyon'
+                    ? 92
+                    : map.id === 'fortress_pass'
+                      ? 58
+                      : map.id === 'crossroads'
+                        ? 44
+                        : 73;
             }
             const strata = (smoothNoise(x * 0.16, y * 0.65) - 0.5) * 26;
             const blend = clamp(bankT * 1.25, 0, 1);
@@ -339,10 +464,40 @@ export class GameRenderer {
             g = lerp(g, cg + strata * 0.8, blend);
             b = lerp(b, cb + strata * 0.6, blend);
           } else {
-            // Gentle sandy/pebble shore rim
-            const sandR = (map.id === 'canyon' ? 150 : map.id === 'twin_pillars' ? 208 : 194) + (detail - 0.5) * 26;
-            const sandG = (map.id === 'canyon' ? 144 : map.id === 'twin_pillars' ? 174 : 169) + (detail - 0.5) * 22;
-            const sandB = (map.id === 'canyon' ? 128 : map.id === 'twin_pillars' ? 118 : 122) + (detail - 0.5) * 18;
+            // Gentle sandy/pebble/basalt shore rim
+            const sandR =
+              (map.id === 'canyon'
+                ? 150
+                : map.id === 'twin_pillars'
+                  ? 208
+                  : map.id === 'fortress_pass'
+                    ? 226
+                    : map.id === 'crossroads'
+                      ? 112
+                      : 194) +
+              (detail - 0.5) * 26;
+            const sandG =
+              (map.id === 'canyon'
+                ? 144
+                : map.id === 'twin_pillars'
+                  ? 174
+                  : map.id === 'fortress_pass'
+                    ? 192
+                    : map.id === 'crossroads'
+                      ? 84
+                      : 169) +
+              (detail - 0.5) * 22;
+            const sandB =
+              (map.id === 'canyon'
+                ? 128
+                : map.id === 'twin_pillars'
+                  ? 118
+                  : map.id === 'fortress_pass'
+                    ? 138
+                    : map.id === 'crossroads'
+                      ? 66
+                      : 122) +
+              (detail - 0.5) * 18;
             const blend = Math.pow(bankT, 1.35) * 0.88;
             r = lerp(r, sandR, blend);
             g = lerp(g, sandG, blend);
@@ -375,18 +530,57 @@ export class GameRenderer {
             const northY = lerp(spawnY, baseY, normX) - arch * 162;
             const southY = lerp(spawnY, baseY, normX) + arch * 162;
             dTrail = Math.min(Math.abs(y - northY), Math.abs(y - southY));
+          } else if (map.id === 'fortress_pass') {
+            // S-curve winding around staggered sandstone spurs
+            const waveY = lerp(spawnY, baseY, normX) + Math.sin(normX * Math.PI * 2.2) * 112;
+            dTrail = Math.abs(y - waveY);
           } else {
             const trailY = lerp(spawnY, baseY, normX) + Math.sin(x * 0.011) * (map.id === 'twin_pillars' ? 12 : 18);
             dTrail = Math.abs(y - trailY);
           }
         }
-        const trailT = clamp(1 - (dTrail + (detail - 0.5) * 18) / 29, 0, 1) * (map.id === 'canyon' ? 0.36 : 0.34);
+        const trailT =
+          clamp(1 - (dTrail + (detail - 0.5) * 18) / 29, 0, 1) *
+          (map.id === 'canyon' || map.id === 'fortress_pass' ? 0.36 : 0.34);
 
         const dirtTotal = Math.max(roadT, trailT);
         if (dirtTotal > 0.02) {
-          const dr = (map.id === 'twin_pillars' ? 198 : map.id === 'canyon' ? 148 : 186) + (detail - 0.5) * 26 + (micro - 0.5) * 10;
-          const dg = (map.id === 'twin_pillars' ? 166 : map.id === 'canyon' ? 132 : 158) + (detail - 0.5) * 22 + (micro - 0.5) * 9;
-          const db = (map.id === 'twin_pillars' ? 114 : map.id === 'canyon' ? 104 : 114) + (detail - 0.5) * 18 + (micro - 0.5) * 8;
+          const dr =
+            (map.id === 'twin_pillars'
+              ? 198
+              : map.id === 'canyon'
+                ? 148
+                : map.id === 'fortress_pass'
+                  ? 228
+                  : map.id === 'crossroads'
+                    ? 122
+                    : 186) +
+            (detail - 0.5) * 26 +
+            (micro - 0.5) * 10;
+          const dg =
+            (map.id === 'twin_pillars'
+              ? 166
+              : map.id === 'canyon'
+                ? 132
+                : map.id === 'fortress_pass'
+                  ? 198
+                  : map.id === 'crossroads'
+                    ? 110
+                    : 158) +
+            (detail - 0.5) * 22 +
+            (micro - 0.5) * 9;
+          const db =
+            (map.id === 'twin_pillars'
+              ? 114
+              : map.id === 'canyon'
+                ? 104
+                : map.id === 'fortress_pass'
+                  ? 142
+                  : map.id === 'crossroads'
+                    ? 98
+                    : 114) +
+            (detail - 0.5) * 18 +
+            (micro - 0.5) * 8;
           r = lerp(r, dr, dirtTotal * 0.92);
           g = lerp(g, dg, dirtTotal * 0.92);
           b = lerp(b, db, dirtTotal * 0.92);
@@ -522,6 +716,66 @@ export class GameRenderer {
       };
       drawSteppingArc(-1);
       drawSteppingArc(1);
+    } else if (map.id === 'fortress_pass') {
+      // Wind-swept sandstone dune ripples & ancient caravan flagstones
+      tCtx.strokeStyle = 'rgba(244, 218, 168, 0.28)';
+      tCtx.lineWidth = 3;
+      for (let i = 0; i < 9; i++) {
+        const dy = 72 + i * 58;
+        tCtx.beginPath();
+        for (let x = 20; x < WORLD_WIDTH - 20; x += 28) {
+          const wy = dy + Math.sin(x * 0.008 + i * 1.4) * 10;
+          if (x === 20) tCtx.moveTo(x, wy);
+          else tCtx.lineTo(x, wy);
+        }
+        tCtx.stroke();
+      }
+      for (let i = 1; i <= 15; i++) {
+        const t = i / 16;
+        const sx = lerp(spawnX + 68, baseX - 68, t);
+        const sy = lerp(spawnY, baseY, t) + Math.sin(t * Math.PI * 2.2) * 112;
+        if (this.sampleWaterField(map, sx, sy) > 0.24) continue;
+        tCtx.fillStyle = 'rgba(130, 88, 42, 0.28)';
+        tCtx.beginPath();
+        tCtx.roundRect(sx - 9, sy - 6, 18, 12, 3);
+        tCtx.fill();
+        tCtx.fillStyle = 'rgba(242, 214, 164, 0.56)';
+        tCtx.beginPath();
+        tCtx.roundRect(sx - 8, sy - 7, 16, 11, 3);
+        tCtx.fill();
+      }
+    } else if (map.id === 'crossroads') {
+      // Cracked volcanic ash veins + carved basalt center sigil
+      const mx = WORLD_WIDTH * 0.5;
+      const my = WORLD_HEIGHT * 0.5;
+      tCtx.strokeStyle = 'rgba(251, 146, 60, 0.22)';
+      tCtx.lineWidth = 4;
+      tCtx.beginPath();
+      tCtx.arc(mx, my, 64, 0, Math.PI * 2);
+      tCtx.stroke();
+      tCtx.strokeStyle = 'rgba(253, 224, 71, 0.16)';
+      tCtx.lineWidth = 1.6;
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        tCtx.beginPath();
+        tCtx.moveTo(mx + Math.cos(a) * 26, my + Math.sin(a) * 26);
+        tCtx.lineTo(mx + Math.cos(a) * 60, my + Math.sin(a) * 60);
+        tCtx.stroke();
+      }
+      for (let i = 1; i <= 14; i++) {
+        const t = i / 15;
+        const sx = lerp(spawnX + 64, baseX - 64, t);
+        const sy = lerp(spawnY, baseY, t) + Math.sin(t * Math.PI * 2) * 8;
+        if (this.sampleWaterField(map, sx, sy) > 0.22) continue;
+        tCtx.fillStyle = 'rgba(30, 26, 24, 0.42)';
+        tCtx.beginPath();
+        tCtx.roundRect(sx - 8, sy - 5, 16, 10, 2);
+        tCtx.fill();
+        tCtx.fillStyle = 'rgba(136, 126, 118, 0.44)';
+        tCtx.beginPath();
+        tCtx.roundRect(sx - 7, sy - 6, 14, 9, 2);
+        tCtx.fill();
+      }
     } else {
       // Alpine Valley: subtle winding stepping-stone trail & soft clover rings
       for (let i = 1; i <= 12; i++) {
@@ -601,10 +855,10 @@ export class GameRenderer {
       tCtx.restore();
     }
 
-    // 5. Lush curved grass blade tufts & organic wildflower clusters baked onto the meadow
+    // 5. Biome-tailored surface tufts & ground accents baked onto terrain
     tCtx.save();
     tCtx.globalCompositeOperation = 'source-atop';
-    for (let i = 0; i < 290; i++) {
+    for (let i = 0; i < (map.id === 'fortress_pass' || map.id === 'crossroads' ? 120 : 290); i++) {
       const gx = hash2D(i * 7, 19) * WORLD_WIDTH;
       const gy = hash2D(i * 11, 23) * WORLD_HEIGHT;
       const wf = this.sampleWaterField(map, gx, gy);
@@ -613,6 +867,37 @@ export class GameRenderer {
       if (Math.hypot(gx - spawnX, gy - spawnY) < 64 || Math.hypot(gx - baseX, gy - baseY) < 76) continue;
 
       const h = hash2D(i, 101);
+      if (map.id === 'crossroads') {
+        // Subtle basalt chip & faint warm cinder speck
+        tCtx.fillStyle = h < 0.72 ? 'rgba(54, 48, 44, 0.55)' : 'rgba(251, 146, 60, 0.35)';
+        tCtx.beginPath();
+        tCtx.ellipse(gx, gy, h < 0.72 ? 3.2 : 1.7, h < 0.72 ? 2.1 : 1.4, h * Math.PI, 0, Math.PI * 2);
+        tCtx.fill();
+        continue;
+      }
+      if (map.id === 'fortress_pass') {
+        // Sparse sunlit dry dune pebbles & golden desert grass sprigs
+        if (h < 0.58) {
+          tCtx.fillStyle = h < 0.28 ? 'rgba(148, 108, 62, 0.42)' : 'rgba(244, 218, 168, 0.52)';
+          tCtx.beginPath();
+          tCtx.ellipse(gx, gy, 2.8, 1.8, h * Math.PI, 0, Math.PI * 2);
+          tCtx.fill();
+        } else {
+          tCtx.strokeStyle = 'rgba(176, 134, 68, 0.5)';
+          tCtx.lineWidth = 1.4;
+          tCtx.lineCap = 'round';
+          for (let b = 0; b < 2; b++) {
+            const bx = gx + b * 3;
+            const lean = (hash2D(i + b, 303) - 0.5) * 5;
+            tCtx.beginPath();
+            tCtx.moveTo(bx, gy);
+            tCtx.quadraticCurveTo(bx + lean * 0.5, gy - 3, bx + lean, gy - 5.5);
+            tCtx.stroke();
+          }
+        }
+        continue;
+      }
+
       const bladeCount = 2 + Math.floor(h * 3);
       const shadeDark = h < 0.35;
       tCtx.strokeStyle = shadeDark
@@ -633,64 +918,66 @@ export class GameRenderer {
       }
     }
 
-    // Wildflower clusters (biome-specific daisies, marigolds, alpine bluebells & clover)
-    for (let i = 0; i < 68; i++) {
-      const fx = hash2D(i * 13, 501) * (WORLD_WIDTH - 60) + 30;
-      const fy = hash2D(i * 17, 607) * (WORLD_HEIGHT - 60) + 30;
-      const wf = this.sampleWaterField(map, fx, fy);
-      if (wf > 0.24) continue;
-      if (Math.hypot(fx - spawnX, fy - spawnY) < 72 || Math.hypot(fx - baseX, fy - baseY) < 84) continue;
+    // Wildflower clusters (only on verdant meadow/plateau/gorge biomes — skip desert & volcanic!)
+    if (map.id !== 'fortress_pass' && map.id !== 'crossroads') {
+      for (let i = 0; i < 68; i++) {
+        const fx = hash2D(i * 13, 501) * (WORLD_WIDTH - 60) + 30;
+        const fy = hash2D(i * 17, 607) * (WORLD_HEIGHT - 60) + 30;
+        const wf = this.sampleWaterField(map, fx, fy);
+        if (wf > 0.24) continue;
+        if (Math.hypot(fx - spawnX, fy - spawnY) < 72 || Math.hypot(fx - baseX, fy - baseY) < 84) continue;
 
-      const clusterCount = 2 + Math.floor(hash2D(i, 709) * 4);
-      const palette = hash2D(i, 809);
-      const petalColor =
-        map.id === 'twin_pillars'
-          ? palette < 0.45
-            ? '#fde047'
-            : palette < 0.78
-              ? '#fb923c'
-              : '#fecaca'
-          : map.id === 'canyon'
+        const clusterCount = 2 + Math.floor(hash2D(i, 709) * 4);
+        const palette = hash2D(i, 809);
+        const petalColor =
+          map.id === 'twin_pillars'
             ? palette < 0.45
-              ? '#e0f2fe'
+              ? '#fde047'
               : palette < 0.78
-                ? '#99f6e4'
-                : '#ddd6fe'
-            : palette < 0.45
-              ? '#fffdf0'
-              : palette < 0.78
-                ? '#fde068'
-                : '#e9d5ff';
-      const centerColor =
-        map.id === 'twin_pillars'
-          ? '#b45309'
-          : map.id === 'canyon'
-            ? '#0ea5e9'
-            : palette < 0.45
-              ? '#f59e0b'
-              : palette < 0.78
-                ? '#b45309'
-                : '#facc15';
+                ? '#fb923c'
+                : '#fecaca'
+            : map.id === 'canyon'
+              ? palette < 0.45
+                ? '#e0f2fe'
+                : palette < 0.78
+                  ? '#99f6e4'
+                  : '#ddd6fe'
+              : palette < 0.45
+                ? '#fffdf0'
+                : palette < 0.78
+                  ? '#fde068'
+                  : '#e9d5ff';
+        const centerColor =
+          map.id === 'twin_pillars'
+            ? '#b45309'
+            : map.id === 'canyon'
+              ? '#0ea5e9'
+              : palette < 0.45
+                ? '#f59e0b'
+                : palette < 0.78
+                  ? '#b45309'
+                  : '#facc15';
 
-      for (let k = 0; k < clusterCount; k++) {
-        const ox = (hash2D(i * 3 + k, 907) - 0.5) * 20;
-        const oy = (hash2D(i * 5 + k, 991) - 0.5) * 14;
-        const pr = 1.6 + hash2D(i + k, 111) * 1.1;
-        // Tiny leaf base
-        tCtx.fillStyle = 'rgba(46, 86, 32, 0.5)';
-        tCtx.beginPath();
-        tCtx.arc(fx + ox, fy + oy + 1.2, pr + 0.8, 0, Math.PI * 2);
-        tCtx.fill();
-        // Petals
-        tCtx.fillStyle = petalColor;
-        tCtx.beginPath();
-        tCtx.arc(fx + ox, fy + oy, pr, 0, Math.PI * 2);
-        tCtx.fill();
-        // Warm core
-        tCtx.fillStyle = centerColor;
-        tCtx.beginPath();
-        tCtx.arc(fx + ox, fy + oy, pr * 0.42, 0, Math.PI * 2);
-        tCtx.fill();
+        for (let k = 0; k < clusterCount; k++) {
+          const ox = (hash2D(i * 3 + k, 907) - 0.5) * 20;
+          const oy = (hash2D(i * 5 + k, 991) - 0.5) * 14;
+          const pr = 1.6 + hash2D(i + k, 111) * 1.1;
+          // Tiny leaf base
+          tCtx.fillStyle = 'rgba(46, 86, 32, 0.5)';
+          tCtx.beginPath();
+          tCtx.arc(fx + ox, fy + oy + 1.2, pr + 0.8, 0, Math.PI * 2);
+          tCtx.fill();
+          // Petals
+          tCtx.fillStyle = petalColor;
+          tCtx.beginPath();
+          tCtx.arc(fx + ox, fy + oy, pr, 0, Math.PI * 2);
+          tCtx.fill();
+          // Warm core
+          tCtx.fillStyle = centerColor;
+          tCtx.beginPath();
+          tCtx.arc(fx + ox, fy + oy, pr * 0.42, 0, Math.PI * 2);
+          tCtx.fill();
+        }
       }
     }
 
@@ -740,25 +1027,27 @@ export class GameRenderer {
       }
     }
 
-    // 7. Seed calm-cove lily pads dynamically on actual interior water tiles per map
+    // 7. Seed calm-cove lily pads dynamically on actual interior water tiles (skip molten lava!)
     const pads: LilyPad[] = [];
-    for (let r = 1; r < map.rows - 1; r++) {
-      for (let c = 1; c < map.cols - 1; c++) {
-        if (map.tiles[r][c] !== TileType.Water) continue;
-        const seed = hash2D(c * 19, r * 29);
-        if (seed < 0.48) continue;
-        const px = (c + 0.3 + hash2D(c + 3, r + 7) * 0.4) * TILE_SIZE;
-        const py = (r + 0.3 + hash2D(c + 11, r + 5) * 0.4) * TILE_SIZE;
-        if (this.sampleWaterField(map, px, py) < 0.62) continue;
-        pads.push({
-          x: px,
-          y: py,
-          r: 6.4 + hash2D(c * 7, r * 13) * 2.6,
-          angle: seed * Math.PI * 2,
-          hasFlower: seed > 0.78,
-          flowerColor: seed > 0.89 ? '#fef08a' : '#fbcfe8',
-          phase: seed * 6.28,
-        });
+    if (map.id !== 'crossroads') {
+      for (let r = 1; r < map.rows - 1; r++) {
+        for (let c = 1; c < map.cols - 1; c++) {
+          if (map.tiles[r][c] !== TileType.Water) continue;
+          const seed = hash2D(c * 19, r * 29);
+          if (seed < 0.48) continue;
+          const px = (c + 0.3 + hash2D(c + 3, r + 7) * 0.4) * TILE_SIZE;
+          const py = (r + 0.3 + hash2D(c + 11, r + 5) * 0.4) * TILE_SIZE;
+          if (this.sampleWaterField(map, px, py) < 0.62) continue;
+          pads.push({
+            x: px,
+            y: py,
+            r: 6.4 + hash2D(c * 7, r * 13) * 2.6,
+            angle: seed * Math.PI * 2,
+            hasFlower: seed > 0.78,
+            flowerColor: seed > 0.89 ? '#fef08a' : '#fbcfe8',
+            phase: seed * 6.28,
+          });
+        }
       }
     }
     this.lilyPads = pads.slice(0, 14);
@@ -831,8 +1120,8 @@ export class GameRenderer {
     const { cssWidth, cssHeight } = cam;
     this.ensureViewportCaches(cssWidth, cssHeight);
 
-    // 1. Full-bleed animated flowing river water filling the ENTIRE viewport seamlessly (zero letterbox bars!)
-    this.renderExtendedBackdrop(ctx, cam, state.time);
+    // 1. Full-bleed animated river/magma filling the ENTIRE viewport seamlessly (zero letterbox bars!)
+    this.renderExtendedBackdrop(ctx, cam, state.time, state.map.id);
 
     ctx.save();
     ctx.translate(cam.offsetX + state.shakeX, cam.offsetY + state.shakeY);
@@ -1109,7 +1398,13 @@ export class GameRenderer {
       const hp = cellToWorld(state.hoverCell.col, state.hoverCell.row);
       const tType = state.selectedBuildTower;
       const accent =
-        tType === TowerType.Frost ? '56, 224, 255' : tType === TowerType.Mortar ? '245, 158, 11' : '239, 68, 68';
+        tType === TowerType.Arc
+          ? '167, 139, 250'
+          : tType === TowerType.Frost
+            ? '56, 224, 255'
+            : tType === TowerType.Mortar
+              ? '245, 158, 11'
+              : '239, 68, 68';
       const bob = Math.sin(state.time * 5.2) * 1.8;
       this.drawQueue.push({
         sortY: hp.y + 4,
@@ -1135,7 +1430,7 @@ export class GameRenderer {
             x: hp.x,
             y: hp.y,
             baseZ: (base.slices.length - 1) * base.sliceSpacing + bob,
-            rotation: tType === TowerType.Frost ? state.time * 1.4 : 0,
+            rotation: tType === TowerType.Frost || tType === TowerType.Arc ? state.time * 1.4 : 0,
             scale: 0.94,
             alpha: 0.84,
             shadow: false,
@@ -1148,7 +1443,15 @@ export class GameRenderer {
     for (let i = 0; i < state.enemies.length; i++) {
       const e = state.enemies[i];
       const sortOff =
-        e.type === EnemyType.Titan ? 10 : e.type === EnemyType.Boss ? 8 : e.type === EnemyType.Tank ? 4 : 2;
+        e.type === EnemyType.Titan
+          ? 10
+          : e.type === EnemyType.Boss
+            ? 8
+            : e.type === EnemyType.Warlord
+              ? 6
+              : e.type === EnemyType.Tank || e.type === EnemyType.Bulwark || e.type === EnemyType.Splitter
+                ? 4
+                : 2;
       this.drawQueue.push({
         sortY: e.y + sortOff,
         draw: () => this.renderEnemy(ctx, e),
@@ -1168,6 +1471,11 @@ export class GameRenderer {
     this.drawQueue.sort((a, b) => a.sortY - b.sortY);
     for (let i = 0; i < this.drawQueue.length; i++) {
       this.drawQueue[i].draw();
+    }
+
+    // 14b. Jagged Tesla chain lightning bolts rendered crisply over units & towers
+    if (state.lightningArcs && state.lightningArcs.length > 0) {
+      this.renderLightningArcs(ctx, state.lightningArcs);
     }
 
     // 15. Grounded enemy health bars & armor badges
@@ -1200,8 +1508,29 @@ export class GameRenderer {
     ctx: CanvasRenderingContext2D,
     cam: CameraTransform,
     time: number,
+    mapId: string,
   ): void {
     const { cssWidth, cssHeight } = cam;
+    if (mapId === 'crossroads') {
+      const magmaBg = ctx.createLinearGradient(0, 0, 0, cssHeight);
+      magmaBg.addColorStop(0, '#4f190d');
+      magmaBg.addColorStop(0.5, '#7c2410');
+      magmaBg.addColorStop(1, '#43140b');
+      ctx.fillStyle = magmaBg;
+      ctx.fillRect(0, 0, cssWidth, cssHeight);
+
+      // Slow glowing molten veins drifting beneath the volcanic caldera
+      const flow = time * 14;
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.24)';
+      for (let i = 0; i < 20; i++) {
+        const y = ((i * 42 + Math.sin(time * 0.35 + i * 2.1) * 8) % (cssHeight + 40)) - 20;
+        const len = 42 + (i % 5) * 22;
+        const x = ((flow * (0.55 + (i % 3) * 0.2) + i * 197) % (cssWidth + len * 2)) - len;
+        ctx.fillRect(x, y, len, i % 3 === 0 ? 3.2 : 2);
+      }
+      return;
+    }
+
     ctx.drawImage(this.backdropCanvas, 0, 0);
 
     // Flowing sunlit water current streaks across the full viewport width (organic varied bands!)
@@ -1227,13 +1556,17 @@ export class GameRenderer {
     ctx.fillRect(-wingW, botBankY, wingW + 8, 12);
     ctx.fillRect(WORLD_WIDTH - 8, botBankY, wingW + 8, 12);
 
-    // Matching meadow earth skirt + sunlit grass surface (flat solid fills — zero per-frame gradient!)
+    // Matching meadow earth skirt + sunlit grass/sand/slate surface (flat solid fills — zero per-frame gradient!)
     ctx.fillStyle =
       map.id === 'twin_pillars'
         ? '#6c492a'
         : map.id === 'canyon'
           ? '#344046'
-          : '#5c4630';
+          : map.id === 'fortress_pass'
+            ? '#9a6838'
+            : map.id === 'crossroads'
+              ? '#362d28'
+              : '#5c4630';
     ctx.fillRect(-wingW, botBankY - 7, wingW + 6, 8);
     ctx.fillRect(WORLD_WIDTH - 6, botBankY - 7, wingW + 6, 8);
 
@@ -1242,7 +1575,11 @@ export class GameRenderer {
         ? '#8c904b'
         : map.id === 'canyon'
           ? '#467a52'
-          : '#568a46';
+          : map.id === 'fortress_pass'
+            ? '#cfa86e'
+            : map.id === 'crossroads'
+              ? '#5a5450'
+              : '#568a46';
     ctx.fillRect(-wingW, topBankY, wingW + 4, midH - 6);
     ctx.fillRect(WORLD_WIDTH - 4, topBankY, wingW + 4, midH - 6);
 
@@ -1252,14 +1589,18 @@ export class GameRenderer {
         ? '#caa66f'
         : map.id === 'canyon'
           ? '#828b88'
-          : '#b9a074';
+          : map.id === 'fortress_pass'
+            ? '#e5c892'
+            : map.id === 'crossroads'
+              ? '#785a46'
+              : '#b9a074';
     ctx.fillRect(-wingW, topBankY, wingW + 4, 8);
     ctx.fillRect(WORLD_WIDTH - 4, topBankY, wingW + 4, 8);
 
     // Continue spawn/base dirt approaches outward slightly so the road feels connected to the realm
     const spY = (map.spawn.row + 0.5) * TILE_SIZE;
     const bsY = (map.base.row + 0.5) * TILE_SIZE;
-    ctx.fillStyle = 'rgba(182, 152, 108, 0.85)';
+    ctx.fillStyle = map.id === 'crossroads' ? 'rgba(130, 118, 108, 0.85)' : 'rgba(182, 152, 108, 0.85)';
     ctx.fillRect(-wingW, spY - 18, wingW + 6, 36);
     ctx.fillRect(WORLD_WIDTH - 6, bsY - 18, wingW + 6, 36);
   }
@@ -1308,7 +1649,7 @@ export class GameRenderer {
     const flow = time * 24;
     ctx.save();
 
-    // Organic shimmering shoreline surf wisps hugging every cove & River Gorge central basin
+    // Organic shimmering shoreline surf wisps (or glowing magma crust pulses on crossroads!)
     for (let i = 0; i < this.foamPts.length; i++) {
       const f = this.foamPts[i];
       const pulse = Math.sin(time * 1.85 + f.phase);
@@ -1316,14 +1657,22 @@ export class GameRenderer {
       const w = f.r * 1.15 + pulse * 2.4;
       const h = 2.0 + (pulse * 0.5 + 0.5) * 1.1;
       const alpha = 0.09 + (pulse * 0.5 + 0.5) * 0.14;
-      ctx.fillStyle = `rgba(232, 250, 255, ${alpha})`;
+      ctx.fillStyle =
+        map.id === 'crossroads'
+          ? `rgba(254, 215, 102, ${(alpha * 1.4).toFixed(3)})`
+          : `rgba(232, 250, 255, ${alpha})`;
       ctx.beginPath();
       ctx.roundRect(f.x + driftX - w * 0.5, f.y - h * 0.5, w, h, h * 0.5);
       ctx.fill();
     }
 
     // Gentle sunlit river current streaks across north & south channels
-    ctx.fillStyle = map.id === 'twin_pillars' ? 'rgba(255, 244, 210, 0.24)' : 'rgba(220, 247, 255, 0.28)';
+    ctx.fillStyle =
+      map.id === 'crossroads'
+        ? 'rgba(253, 186, 116, 0.28)'
+        : map.id === 'twin_pillars'
+          ? 'rgba(255, 244, 210, 0.24)'
+          : 'rgba(220, 247, 255, 0.28)';
     for (let i = 0; i < 18; i++) {
       const isNorth = i % 2 === 0;
       const baseY = isNorth ? 14 + (i * 11) % 66 : WORLD_HEIGHT - 80 + (i * 13) % 66;
@@ -1395,6 +1744,28 @@ export class GameRenderer {
         ctx.fillStyle = `rgba(153, 246, 228, ${alpha})`;
         ctx.beginPath();
         ctx.arc(fx, fy, 2.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (map.id === 'fortress_pass') {
+      // Drifting golden desert sand motes sparkling in warm sunlight
+      for (let i = 0; i < 16; i++) {
+        const sx = ((time * (28 + (i % 4) * 6) + i * 119) % (WORLD_WIDTH + 30)) - 15;
+        const sy = ((i * 47 + Math.sin(time * 1.1 + i * 1.5) * 12) % (WORLD_HEIGHT - 60)) + 30;
+        const alpha = 0.25 + (Math.sin(time * 2.2 + i) * 0.5 + 0.5) * 0.45;
+        ctx.fillStyle = `rgba(255, 232, 178, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 1.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (map.id === 'crossroads') {
+      // Rising glowing embers drifting over the volcanic crossroads
+      for (let i = 0; i < 18; i++) {
+        const ex = (hash2D(i * 19, 13) * WORLD_WIDTH + Math.sin(time * 0.9 + i * 1.7) * 24 + WORLD_WIDTH) % WORLD_WIDTH;
+        const ey = WORLD_HEIGHT - ((time * (18 + (i % 4) * 5) + i * 67) % WORLD_HEIGHT);
+        const alpha = 0.35 + (Math.sin(time * 4 + i * 1.8) * 0.5 + 0.5) * 0.55;
+        ctx.fillStyle = i % 2 === 0 ? `rgba(251, 146, 60, ${alpha})` : `rgba(254, 240, 138, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 1.8 + (i % 2) * 0.7, 0, Math.PI * 2);
         ctx.fill();
       }
     } else {
@@ -1655,6 +2026,17 @@ export class GameRenderer {
       ctx.ellipse(t.x, t.y + 3, 25 + t.tier * 3.5, 16 + t.tier * 2, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
+    } else if (t.type === TowerType.Arc) {
+      const pulse = 0.26 + Math.sin(time * 5.4 + t.id) * 0.1;
+      ctx.save();
+      ctx.strokeStyle = `rgba(167, 139, 250, ${pulse + t.tier * 0.08})`;
+      ctx.fillStyle = 'rgba(139, 92, 246, 0.08)';
+      ctx.lineWidth = 1.8 + t.tier * 0.5;
+      ctx.beginPath();
+      ctx.ellipse(t.x, t.y + 3, 26 + t.tier * 3, 17 + t.tier * 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
     } else if (t.type === TowerType.Mortar && t.tier === 2) {
       const flicker = 0.2 + Math.sin(time * 8.5 + t.id * 1.7) * 0.07;
       ctx.save();
@@ -1680,17 +2062,23 @@ export class GameRenderer {
     });
 
     // Mortar muzzle puff / flash on recoil
-    const recoilShift = t.recoil * (t.type === TowerType.Mortar ? 6.5 : 3.8);
+    const recoilShift = t.type === TowerType.Arc ? 0 : t.recoil * (t.type === TowerType.Mortar ? 6.5 : 3.8);
     const tx = t.x - Math.cos(t.angle) * recoilShift;
     const ty = t.y - Math.sin(t.angle) * recoilShift;
     const frostHover = t.type === TowerType.Frost ? Math.sin(time * 3.6 + t.id) * 2.8 + 4 : 0;
-    const turretBaseZ = (base.slices.length - 1) * base.sliceSpacing * sy + frostHover;
+    const arcHover = t.type === TowerType.Arc ? Math.sin(time * 5.2 + t.id) * 1.6 + 2 : 0;
+    const turretBaseZ = (base.slices.length - 1) * base.sliceSpacing * sy + frostHover + arcHover;
 
     this.stacks.drawStack(ctx, turret, {
       x: tx,
       y: ty,
       baseZ: turretBaseZ,
-      rotation: t.type === TowerType.Frost ? time * (1.35 + t.tier * 0.42) + t.id : t.angle,
+      rotation:
+        t.type === TowerType.Frost
+          ? time * (1.35 + t.tier * 0.42) + t.id
+          : t.type === TowerType.Arc
+            ? time * (2.1 + t.tier * 0.55) + t.id
+            : t.angle,
       scale: 0.94,
       shadow: false,
       tint: flashTint,
@@ -1724,7 +2112,7 @@ export class GameRenderer {
     }
 
     // Muzzle smoke/spark puff right after firing
-    if (t.recoil > 0.35 && t.type !== TowerType.Frost) {
+    if (t.recoil > 0.35 && t.type !== TowerType.Frost && t.type !== TowerType.Arc) {
       const mx = t.x + Math.cos(t.angle) * (t.type === TowerType.Mortar ? 20 : 18);
       const my = t.y + Math.sin(t.angle) * (t.type === TowerType.Mortar ? 14 : 12) - turretBaseZ * 0.94 - (t.type === TowerType.Mortar ? 10 : 5);
       const pAlpha = Math.min(0.85, (t.recoil - 0.3) * 1.3);
@@ -1747,6 +2135,28 @@ export class GameRenderer {
         ctx.fillStyle = 'rgba(224, 252, 255, 0.95)';
         ctx.beginPath();
         ctx.arc(sx2, sy2, 1.8 + Math.sin(time * 7 + i * 2) * 0.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Electric violet-cyan spark motes crackling around Tesla crown orb
+    if (t.type === TowerType.Arc) {
+      const orbY = t.y - turretBaseZ * 0.94 - 17;
+      ctx.save();
+      const glow = 0.25 + Math.sin(time * 9 + t.id) * 0.1 + t.recoil * 0.4;
+      ctx.fillStyle = `rgba(196, 181, 253, ${glow})`;
+      ctx.beginPath();
+      ctx.arc(t.x, orbY, 9.5 + t.tier * 2 + t.recoil * 5, 0, Math.PI * 2);
+      ctx.fill();
+      const sparks = 2 + t.tier;
+      for (let i = 0; i < sparks; i++) {
+        const a = time * (4.2 + i * 0.9) + t.id * 1.3 + (i * Math.PI * 2) / sparks;
+        const sx2 = t.x + Math.cos(a) * (12 + t.tier * 2.5);
+        const sy2 = orbY + Math.sin(a) * (5 + t.tier);
+        ctx.fillStyle = i % 2 === 0 ? '#f5f3ff' : '#67e8f9';
+        ctx.beginPath();
+        ctx.arc(sx2, sy2, 1.8, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
@@ -1811,7 +2221,14 @@ export class GameRenderer {
       tintStrength = 0.58;
     }
 
-    const alpha = e.dead ? Math.max(0, e.deathTimer / 0.36) : 1;
+    const isPhasing = Boolean(e.phaseTimer && e.phaseTimer > 0 && !e.dead);
+    const alpha = e.dead
+      ? Math.max(0, e.deathTimer / 0.36)
+      : e.type === EnemyType.Wraith
+        ? isPhasing
+          ? 0.62
+          : 0.82
+        : 1;
     const scale = e.dead ? 0.95 + (1 - alpha) * 0.25 : 1;
     const sx = e.dead ? 1 + (1 - alpha) * 0.35 : 1 + e.squash * 0.22;
     const sy = e.dead ? Math.max(0.25, alpha) : 1 - e.squash * 0.16;
@@ -1825,6 +2242,58 @@ export class GameRenderer {
       ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.ellipse(e.x, e.y + 2, 16 + pulse * 3, 10 + pulse * 1.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    } else if (!e.dead && e.type === EnemyType.Splitter) {
+      // Violet brood-pod glow ring
+      const pulse = 0.5 + 0.5 * Math.sin(e.walkPhase * 1.1);
+      ctx.save();
+      ctx.strokeStyle = `rgba(192, 132, 252, ${(0.38 + pulse * 0.28).toFixed(3)})`;
+      ctx.fillStyle = 'rgba(168, 85, 247, 0.12)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(e.x, e.y + 2, 16 + pulse * 2.5, 10.5 + pulse * 1.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    } else if (!e.dead && e.type === EnemyType.Wraith) {
+      // Spectral cyan aura (brightens sharply during phase blink)
+      const pulse = 0.5 + 0.5 * Math.sin(e.walkPhase * 1.6);
+      ctx.save();
+      ctx.strokeStyle = isPhasing
+        ? 'rgba(165, 243, 252, 0.92)'
+        : `rgba(56, 189, 248, ${(0.35 + pulse * 0.25).toFixed(3)})`;
+      ctx.fillStyle = isPhasing ? 'rgba(103, 232, 249, 0.22)' : 'rgba(56, 189, 248, 0.1)';
+      ctx.lineWidth = isPhasing ? 2.2 : 1.5;
+      ctx.beginPath();
+      ctx.ellipse(e.x, e.y + 2, 14 + pulse * 2 + (isPhasing ? 4 : 0), 9 + (isPhasing ? 2 : 0), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    } else if (!e.dead && e.type === EnemyType.Warlord) {
+      // Crimson-gold Warlord command banner ring
+      const pulse = 0.5 + 0.5 * Math.sin(e.walkPhase * 0.85);
+      ctx.save();
+      ctx.strokeStyle = `rgba(248, 113, 113, ${(0.45 + pulse * 0.28).toFixed(3)})`;
+      ctx.fillStyle = 'rgba(220, 38, 38, 0.12)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(e.x, e.y + 2, 21 + pulse * 3, 13 + pulse * 1.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Crisp cyan energy barrier aura under Shieldbearers while shield holds
+    if (!e.dead && e.shield && e.shield > 0) {
+      const sp = Math.min(1, e.shield / Math.max(1, e.maxShield ?? e.shield));
+      ctx.save();
+      ctx.strokeStyle = `rgba(34, 211, 238, ${(0.48 + sp * 0.42).toFixed(3)})`;
+      ctx.fillStyle = `rgba(6, 182, 212, ${(0.1 + sp * 0.12).toFixed(3)})`;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(e.x, e.y + 1, 19, 12.5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
@@ -1852,7 +2321,7 @@ export class GameRenderer {
       ctx.lineWidth = 2;
       ctx.beginPath();
       const auraRx =
-        e.type === EnemyType.Titan ? 29 : e.type === EnemyType.Boss ? 24 : e.type === EnemyType.Tank ? 18 : 13;
+        e.type === EnemyType.Titan ? 29 : e.type === EnemyType.Boss ? 24 : e.type === EnemyType.Warlord ? 21 : e.type === EnemyType.Tank ? 18 : 13;
       ctx.ellipse(e.x, e.y + 2, auraRx, 8, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
@@ -1881,21 +2350,25 @@ export class GameRenderer {
         ? 27
         : e.type === EnemyType.Boss
           ? 22
-          : e.type === EnemyType.Tank
-            ? 17
-            : e.type === EnemyType.Brute
-              ? 14
-              : 10;
+          : e.type === EnemyType.Warlord
+            ? 19
+            : e.type === EnemyType.Tank || e.type === EnemyType.Bulwark
+              ? 17
+              : e.type === EnemyType.Brute || e.type === EnemyType.Splitter
+                ? 14
+                : 10;
     const sry =
       e.type === EnemyType.Titan
         ? 18
         : e.type === EnemyType.Boss
           ? 15
-          : e.type === EnemyType.Tank
-            ? 12
-            : e.type === EnemyType.Brute
-              ? 10
-              : 7;
+          : e.type === EnemyType.Warlord
+            ? 13
+            : e.type === EnemyType.Tank || e.type === EnemyType.Bulwark
+              ? 12
+              : e.type === EnemyType.Brute || e.type === EnemyType.Splitter
+                ? 10
+                : 7;
 
     this.stacks.drawStack(ctx, asset, {
       x: e.x,
@@ -1916,11 +2389,16 @@ export class GameRenderer {
 
   private renderEnemyHealthBar(ctx: CanvasRenderingContext2D, e: EnemyEntity): void {
     const isBoss = e.type === EnemyType.Boss || e.type === EnemyType.Titan;
+    const hasShield = Boolean(e.maxShield && e.maxShield > 0 && e.shield && e.shield > 0);
     const showBar =
       e.hp < e.maxHp ||
+      hasShield ||
       isBoss ||
+      e.type === EnemyType.Warlord ||
+      e.type === EnemyType.Bulwark ||
       e.type === EnemyType.Tank ||
-      e.type === EnemyType.Shaman;
+      e.type === EnemyType.Shaman ||
+      e.type === EnemyType.Splitter;
     if (!showBar) return;
 
     const w =
@@ -1928,24 +2406,32 @@ export class GameRenderer {
         ? 58
         : e.type === EnemyType.Boss
           ? 48
-          : e.type === EnemyType.Tank
-            ? 34
-            : e.type === EnemyType.Brute
-              ? 30
-              : 24;
+          : e.type === EnemyType.Warlord
+            ? 40
+            : e.type === EnemyType.Tank || e.type === EnemyType.Bulwark
+              ? 34
+              : e.type === EnemyType.Brute || e.type === EnemyType.Splitter
+                ? 30
+                : 24;
     const h = e.type === EnemyType.Titan ? 7 : e.type === EnemyType.Boss ? 6 : 4.5;
     const barZ =
       e.type === EnemyType.Titan
         ? 64
         : e.type === EnemyType.Boss
           ? 54
-          : e.type === EnemyType.Tank
-            ? 36
-            : e.type === EnemyType.Brute || e.type === EnemyType.Shaman
-              ? 34
-              : e.type === EnemyType.Raider || e.type === EnemyType.Sprinter
-                ? 29
-                : 22;
+          : e.type === EnemyType.Warlord
+            ? 48
+            : e.type === EnemyType.Tank
+              ? 36
+              : e.type === EnemyType.Brute ||
+                  e.type === EnemyType.Shaman ||
+                  e.type === EnemyType.Bulwark ||
+                  e.type === EnemyType.Splitter ||
+                  e.type === EnemyType.Wraith
+                ? 34
+                : e.type === EnemyType.Raider || e.type === EnemyType.Sprinter
+                  ? 29
+                  : 22;
     const bx = e.x - w * 0.5;
     const by = e.y - barZ;
     const pct = Math.max(0, Math.min(1, e.hp / e.maxHp));
@@ -1967,18 +2453,30 @@ export class GameRenderer {
           ? '#f97316'
           : e.type === EnemyType.Boss
             ? '#e879f9'
-            : pct > 0.5
-              ? '#4ade80'
-              : pct > 0.25
-                ? '#facc15'
-                : '#ef4444';
+            : e.type === EnemyType.Warlord
+              ? '#f87171'
+              : pct > 0.5
+                ? '#4ade80'
+                : pct > 0.25
+                  ? '#facc15'
+                  : '#ef4444';
     ctx.fillRect(bx, by, w * pct, h);
 
+    // Regenerating cyan energy shield bar layered right above HP bar
+    if (hasShield && e.maxShield) {
+      const spct = Math.max(0, Math.min(1, (e.shield ?? 0) / e.maxShield));
+      ctx.fillStyle = 'rgba(12, 22, 28, 0.92)';
+      ctx.fillRect(bx - 0.5, by - 4.5, w + 1, 3.2);
+      ctx.fillStyle = '#22d3ee';
+      ctx.fillRect(bx, by - 4, w * spct, 2.2);
+    }
+
     if (e.armor > 0) {
+      const isShredded = Boolean(e.armorShredTimer && e.armorShredTimer > 0);
       const ix = bx - 5.5;
       const iy = by + h * 0.5;
-      ctx.fillStyle = isBoss ? '#fde047' : '#cbd5e1';
-      ctx.strokeStyle = '#1e293b';
+      ctx.fillStyle = isShredded ? '#f59e0b' : isBoss ? '#fde047' : '#cbd5e1';
+      ctx.strokeStyle = isShredded ? '#451a03' : '#1e293b';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(ix, iy - 3.5);
@@ -1989,6 +2487,70 @@ export class GameRenderer {
       ctx.lineTo(ix - 3.2, iy - 1);
       ctx.closePath();
       ctx.fill();
+      ctx.stroke();
+      if (isShredded) {
+        // Cracked armor diagonal slash
+        ctx.strokeStyle = '#fef3c7';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(ix - 1.5, iy - 1.8);
+        ctx.lineTo(ix + 1.5, iy + 2.2);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  private renderLightningArcs(ctx: CanvasRenderingContext2D, arcs: LightningArcEffect[]): void {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let i = 0; i < arcs.length; i++) {
+      const arc = arcs[i];
+      if (arc.points.length < 2) continue;
+      const alpha = Math.max(0, Math.min(1, arc.life / arc.maxLife));
+
+      const buildJagged = () => {
+        ctx.beginPath();
+        for (let j = 0; j < arc.points.length - 1; j++) {
+          const a = arc.points[j];
+          const b = arc.points[j + 1];
+          const ax = a.x;
+          const ay = a.y - a.z;
+          const bx = b.x;
+          const by = b.y - b.z;
+          if (j === 0) ctx.moveTo(ax, ay);
+          const dx = bx - ax;
+          const dy = by - ay;
+          const len = Math.max(1, Math.hypot(dx, dy));
+          const nx = -dy / len;
+          const ny = dx / len;
+          const segs = Math.max(2, Math.min(5, Math.floor(len / 24)));
+          for (let s = 1; s < segs; s++) {
+            const t = s / segs;
+            const jitter = (Math.random() - 0.5) * 14;
+            ctx.lineTo(ax + dx * t + nx * jitter, ay + dy * t + ny * jitter);
+          }
+          ctx.lineTo(bx, by);
+        }
+      };
+
+      // Outer violet electric halo
+      buildJagged();
+      ctx.strokeStyle = `rgba(139, 92, 246, ${(alpha * 0.55).toFixed(3)})`;
+      ctx.lineWidth = 6 + arc.tier * 1.4;
+      ctx.stroke();
+
+      // Mid cyan spark
+      buildJagged();
+      ctx.strokeStyle = `rgba(103, 232, 249, ${(alpha * 0.9).toFixed(3)})`;
+      ctx.lineWidth = 2.6 + arc.tier * 0.5;
+      ctx.stroke();
+
+      // Hot white filament core
+      buildJagged();
+      ctx.strokeStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
+      ctx.lineWidth = 1.2;
       ctx.stroke();
     }
     ctx.restore();

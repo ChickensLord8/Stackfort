@@ -1,8 +1,9 @@
 import { TOWER_DEFS, TOWER_ORDER } from '../entities/towers';
 import { HudSnapshot, TargetingMode, TowerType } from '../types';
-import { getActLabel } from '../world/waves';
+import { getActLabel, getWaveModifierLabel } from '../world/waves';
 import {
   AutoWaveIcon,
+  BarrageIcon,
   CloseIcon,
   CoinIcon,
   HeartIcon,
@@ -22,6 +23,7 @@ import {
 interface HudOverlayProps {
   hud: HudSnapshot;
   onSelectBuildTower: (type: TowerType) => void;
+  onToggleBarrage: () => void;
   onSendNextWave: () => void;
   onToggleAutoWave: () => void;
   onToggleSpeed: () => void;
@@ -43,6 +45,7 @@ const TARGETING_OPTIONS: Array<{ mode: TargetingMode; label: string }> = [
 export function HudOverlay({
   hud,
   onSelectBuildTower,
+  onToggleBarrage,
   onSendNextWave,
   onToggleAutoWave,
   onToggleSpeed,
@@ -54,9 +57,11 @@ export function HudOverlay({
   onSellTower,
   onCloseInspector,
 }: HudOverlayProps) {
-  const waveReady = !hud.waveActive && hud.wave < hud.totalWaves;
+  const waveReady = !hud.waveActive && (hud.endlessMode || hud.wave < hud.totalWaves);
   const st = hud.selectedTower;
   const livesLow = hud.lives <= 5;
+  const barrageReady = hud.barrageCooldown <= 0.05;
+  const modifierLabel = getWaveModifierLabel(hud.nextWaveModifier);
   const waveProgressPct =
     hud.waveTotalEnemies > 0
       ? Math.max(0, Math.min(100, ((hud.waveTotalEnemies - hud.enemiesRemaining) / hud.waveTotalEnemies) * 100))
@@ -96,12 +101,17 @@ export function HudOverlay({
 
           <div className="h-5 w-px bg-[#a68656]/30" aria-hidden="true" />
 
-          <div className="flex items-center gap-1.5" aria-label={`Wave ${hud.wave} of ${hud.totalWaves}`}>
+          <div
+            className="flex items-center gap-1.5"
+            aria-label={hud.endlessMode ? `Endless Wave ${hud.wave}` : `Wave ${hud.wave} of ${hud.totalWaves}`}
+          >
             <WaveHornIcon className="w-[18px] h-[18px] sm:w-5 sm:h-5 shrink-0" />
             <div className="flex items-baseline gap-1 leading-none">
-              <span className="hidden lg:inline text-[11px] font-medium text-[#cbbfa6]">Wave</span>
+              <span className="hidden lg:inline text-[11px] font-medium text-[#cbbfa6]">
+                {hud.endlessMode ? 'Endless' : 'Wave'}
+              </span>
               <span className="font-display text-xl font-bold tabular-nums leading-none text-[#f8f0dc]">
-                {hud.wave}/{hud.totalWaves}
+                {hud.endlessMode ? `${hud.wave} ∞` : `${hud.wave}/${hud.totalWaves}`}
               </span>
             </div>
           </div>
@@ -187,13 +197,15 @@ export function HudOverlay({
               onToggleSpeed();
             }}
             className={`cursor-pointer flex min-h-[38px] sm:min-h-[36px] items-center gap-1 rounded-lg px-2 sm:px-2.5 font-display text-base font-bold tabular-nums shrink-0 ${
-              hud.speed === 2
-                ? 'bg-[#b87d24] text-[#fff6db] border-[1.5px] border-[#f5d078]'
-                : 'btn-slate'
+              hud.speed === 3
+                ? 'bg-[#c25420] text-[#fff6e6] border-[1.5px] border-[#fdba74]'
+                : hud.speed === 2
+                  ? 'bg-[#b87d24] text-[#fff6db] border-[1.5px] border-[#f5d078]'
+                  : 'btn-slate'
             }`}
-            title="Toggle Speed (F)"
+            title="Cycle Speed 1x / 2x / 3x (F)"
           >
-            <SpeedIcon fast={hud.speed === 2} className="w-3.5 h-3.5 shrink-0" />
+            <SpeedIcon fast={hud.speed > 1} className="w-3.5 h-3.5 shrink-0" />
             <span>{hud.speed}x</span>
           </button>
 
@@ -254,6 +266,12 @@ export function HudOverlay({
                 ? `Boss · Wave ${hud.wave + 1}`
                 : `${getActLabel(hud.wave + 1)} · Wave ${hud.wave + 1}`}
             </span>
+            {modifierLabel && (
+              <>
+                <span aria-hidden="true" className="opacity-45">·</span>
+                <span className="font-bold text-[#fb923c]">{modifierLabel}</span>
+              </>
+            )}
             <span aria-hidden="true" className="opacity-45">·</span>
             <span>{hud.nextWaveTitle}</span>
             <span aria-hidden="true" className="opacity-45">·</span>
@@ -287,68 +305,104 @@ export function HudOverlay({
       <div className="flex flex-col-reverse sm:flex-row items-center sm:items-end justify-between gap-2">
         <div className="hidden lg:block w-[262px]" />
 
-        {/* Tower Build Dock — full-width balanced 3-col grid on phones, compact row on desktop */}
-        <div className="pointer-events-auto panel-wood grid w-full max-w-[440px] grid-cols-3 sm:flex sm:w-auto sm:max-w-none items-stretch gap-1.5 rounded-xl p-1.5">
-          {TOWER_ORDER.map((type) => {
-            const def = TOWER_DEFS[type];
-            const selected = hud.selectedBuildTower === type;
-            const affordable = hud.gold >= def.cost;
-            const baseStats = def.tiers[0];
-            const quickTag =
-              type === TowerType.Mortar
-                ? `AoE · ${baseStats.damage} dmg`
-                : type === TowerType.Frost
-                  ? `${Math.round(baseStats.slowFactor * 100)}% slow`
-                  : `${baseStats.fireRate.toFixed(1)}/s · ${baseStats.damage} dmg`;
+        {/* Tower Build Dock + Active Arrow Rain Skill */}
+        <div className="pointer-events-auto flex w-full max-w-[540px] sm:w-auto sm:max-w-none items-stretch gap-1.5">
+          <div className="panel-wood grid flex-1 grid-cols-4 sm:flex sm:flex-none items-stretch gap-1.5 rounded-xl p-1.5">
+            {TOWER_ORDER.map((type) => {
+              const def = TOWER_DEFS[type];
+              const selected = hud.selectedBuildTower === type;
+              const affordable = hud.gold >= def.cost;
+              const baseStats = def.tiers[0];
+              const quickTag =
+                type === TowerType.Arc
+                  ? `${baseStats.chainCount ?? 3} chains`
+                  : type === TowerType.Mortar
+                    ? `AoE · ${baseStats.damage} dmg`
+                    : type === TowerType.Frost
+                      ? `${Math.round(baseStats.slowFactor * 100)}% slow`
+                      : `${baseStats.fireRate.toFixed(1)}/s · ${baseStats.damage} dmg`;
 
-            return (
-              <button
-                key={type}
-                type="button"
-                tabIndex={-1}
-                aria-pressed={selected}
-                aria-label={`${def.name} tower, ${def.cost} gold, key ${def.hotkey}`}
-                onClick={(e) => {
-                  e.currentTarget.blur();
-                  onSelectBuildTower(type);
-                }}
-                className={`cursor-pointer relative flex min-h-[52px] flex-col sm:flex-row items-center justify-center sm:justify-start gap-1 sm:gap-2.5 rounded-lg px-2 sm:px-3.5 py-1.5 transition-all duration-150 shrink-0 ${
-                  selected
-                    ? 'bg-gradient-to-b from-[#59462a] to-[#3c2f1c] border border-[#f2c155] -translate-y-0.5 shadow-[inset_0_1px_0_rgba(255,238,184,0.4)]'
-                    : affordable
-                      ? 'bg-[#262019] border border-[#7c6544]/40 hover:bg-[#332b21] hover:border-[#c9a15d]/80'
-                      : 'bg-[#1f1b16] border border-[#4a3f30]/35 opacity-55'
-                }`}
-                title={`${def.name} (${def.hotkey}) — ${def.role}`}
-              >
-                <span
-                  className={`keycap hidden sm:inline absolute left-1.5 top-1.5 rounded px-1 py-px text-[9px] font-bold leading-none ${
-                    selected ? 'text-[#fde07a] border-[#e6b85c]/65' : 'text-[#c7b99e]'
+              return (
+                <button
+                  key={type}
+                  type="button"
+                  tabIndex={-1}
+                  aria-pressed={selected}
+                  aria-label={`${def.name} tower, ${def.cost} gold, key ${def.hotkey}`}
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    onSelectBuildTower(type);
+                  }}
+                  className={`cursor-pointer relative flex min-h-[52px] flex-col sm:flex-row items-center justify-center sm:justify-start gap-1 sm:gap-2 rounded-lg px-1.5 sm:px-3 py-1.5 transition-all duration-150 shrink-0 ${
+                    selected
+                      ? 'bg-gradient-to-b from-[#59462a] to-[#3c2f1c] border border-[#f2c155] -translate-y-0.5 shadow-[inset_0_1px_0_rgba(255,238,184,0.4)]'
+                      : affordable
+                        ? 'bg-[#262019] border border-[#7c6544]/40 hover:bg-[#332b21] hover:border-[#c9a15d]/80'
+                        : 'bg-[#1f1b16] border border-[#4a3f30]/35 opacity-55'
                   }`}
+                  title={`${def.name} (${def.hotkey}) — ${def.role}`}
                 >
-                  {def.hotkey}
-                </span>
-                <TowerIcon type={type} className="w-8 h-8 sm:w-10 sm:h-10 shrink-0 sm:ml-2" />
-                <div className="flex flex-col items-center sm:items-start leading-tight sm:text-left">
-                  <div className="flex items-baseline gap-1 sm:gap-1.5">
-                    <span className="font-display text-sm sm:text-base font-bold tracking-wide text-[#f8f0dc] whitespace-nowrap">
-                      {def.name}
-                    </span>
-                    <span
-                      className={`font-display text-xs sm:text-sm font-extrabold tabular-nums ${
-                        affordable ? 'text-[#fde07a]' : 'text-[#f87171]'
-                      }`}
-                    >
-                      {def.cost}g
+                  <span
+                    className={`keycap hidden sm:inline absolute left-1.5 top-1.5 rounded px-1 py-px text-[9px] font-bold leading-none ${
+                      selected ? 'text-[#fde07a] border-[#e6b85c]/65' : 'text-[#c7b99e]'
+                    }`}
+                  >
+                    {def.hotkey}
+                  </span>
+                  <TowerIcon type={type} className="w-7 h-7 sm:w-9 sm:h-9 shrink-0 sm:ml-2" />
+                  <div className="flex flex-col items-center sm:items-start leading-tight sm:text-left">
+                    <div className="flex items-baseline gap-1">
+                      <span className="font-display text-xs sm:text-base font-bold tracking-wide text-[#f8f0dc] whitespace-nowrap">
+                        {def.name}
+                      </span>
+                      <span
+                        className={`font-display text-[11px] sm:text-sm font-extrabold tabular-nums ${
+                          affordable ? 'text-[#fde07a]' : 'text-[#f87171]'
+                        }`}
+                      >
+                        {def.cost}g
+                      </span>
+                    </div>
+                    <span className="hidden sm:block text-[10px] font-medium text-[#cbbfa6] whitespace-nowrap tabular-nums">
+                      {quickTag}
                     </span>
                   </div>
-                  <span className="hidden sm:block text-[11px] font-medium text-[#cbbfa6] whitespace-nowrap tabular-nums">
-                    {quickTag}
-                  </span>
-                </div>
-              </button>
-            );
-          })}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            tabIndex={-1}
+            data-solo-barrage="true"
+            aria-pressed={hud.barrageAiming}
+            aria-label={barrageReady ? 'Arrow Rain ready, hotkey Q' : `Arrow Rain cooldown ${Math.ceil(hud.barrageCooldown)} seconds`}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onToggleBarrage();
+            }}
+            className={`panel-wood cursor-pointer relative flex min-h-[52px] min-w-[60px] sm:min-w-[78px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 transition-all shrink-0 ${
+              hud.barrageAiming
+                ? 'border-[#fb923c] bg-[#662c14] text-[#fff6e6]'
+                : barrageReady
+                  ? 'border-[#e69a3f]/75 text-[#fde68a] hover:bg-[#3a2819]'
+                  : 'opacity-60 text-[#b8aa90]'
+            }`}
+            title="Arrow Rain (Q) — aim & fire volley anywhere"
+          >
+            <span className="keycap hidden sm:inline absolute left-1.5 top-1.5 rounded px-1 py-px text-[9px] font-bold leading-none text-[#fde07a]">
+              Q
+            </span>
+            <BarrageIcon className="w-5 h-5 shrink-0" />
+            <span className="font-display text-xs sm:text-sm font-bold leading-none whitespace-nowrap tabular-nums">
+              {hud.barrageAiming
+                ? 'Cancel'
+                : barrageReady
+                  ? 'Rain'
+                  : `${Math.ceil(hud.barrageCooldown)}s`}
+            </span>
+          </button>
         </div>
 
         {/* Contextual Tower Inspector Panel */}
@@ -401,10 +455,25 @@ export function HudOverlay({
                 </div>
                 <div className="panel-recess rounded-md px-1 py-1.5">
                   <div className="text-[10px] font-medium text-[#b8aa90]">
-                    {st.type === TowerType.Frost ? 'Slow' : st.type === TowerType.Mortar ? 'Splash' : 'Rate'}
+                    {st.type === TowerType.Arc
+                      ? 'Chains'
+                      : st.type === TowerType.Frost
+                        ? 'Slow'
+                        : st.type === TowerType.Mortar
+                          ? 'Splash'
+                          : 'Rate'}
                   </div>
                   <div className="font-display text-base font-bold text-[#f8f0dc] leading-tight">
-                    {st.type === TowerType.Frost ? (
+                    {st.type === TowerType.Arc ? (
+                      <>
+                        {st.chainCount}
+                        {st.nextTierChainCount !== null && st.nextTierChainCount !== st.chainCount && (
+                          <span className="ml-0.5 text-[11px] font-bold text-[#c4b5fd]">
+                            →{st.nextTierChainCount}
+                          </span>
+                        )}
+                      </>
+                    ) : st.type === TowerType.Frost ? (
                       <>
                         {st.slowPercent}%
                         {st.nextTierSlowPercent !== null && st.nextTierSlowPercent !== st.slowPercent && (
@@ -516,7 +585,7 @@ export function HudOverlay({
       </div>
 
       <div className="pointer-events-none hidden md:block text-center text-[11px] font-medium text-[#f2e8cf]/80 hud-stroke mt-1.5">
-        Space Next Wave · F Speed · U Upgrade · X Sell · P Pause
+        1–4 Towers · Q Arrow Rain · Space Wave · F Speed · U Upgrade · X Sell · P Pause
       </div>
     </div>
   );

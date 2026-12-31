@@ -1161,6 +1161,7 @@ export class MpGameEngine {
       fireRate: stats.fireRate,
       splashRadius: stats.splashRadius,
       slowPercent: Math.round(stats.slowFactor * 100),
+      chainCount: stats.chainCount ?? 0,
       targeting: t.targeting,
       upgradeCost: stats.upgradeCost,
       sellRefund: Math.round(t.totalInvested * 0.72),
@@ -1172,6 +1173,7 @@ export class MpGameEngine {
       nextTierFireRate: nextStats ? nextStats.fireRate : null,
       nextTierSplash: nextStats ? nextStats.splashRadius : null,
       nextTierSlowPercent: nextStats ? Math.round(nextStats.slowFactor * 100) : null,
+      nextTierChainCount: nextStats ? (nextStats.chainCount ?? null) : null,
     };
   }
 

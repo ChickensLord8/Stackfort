@@ -454,4 +454,81 @@ export class SoundEngine {
     osc.start(t);
     osc.stop(t + 0.17);
   }
+
+  public playLightning(): void {
+    const ctx = this.ensureReady();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (t - this.lastShotTime < 0.04) return;
+    this.lastShotTime = t;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(1450 + Math.random() * 260, t);
+    osc.frequency.exponentialRampToValueAtTime(290, t + 0.09);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 1100;
+    gain.gain.setValueAtTime(0.075, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.11);
+  }
+
+  public playShatter(): void {
+    const ctx = this.ensureReady();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const freqs = [1568, 2093, 2637];
+    freqs.forEach((f, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f * (0.96 + Math.random() * 0.08), t + i * 0.018);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.55, t + 0.14 + i * 0.02);
+      gain.gain.setValueAtTime(0.07, t + i * 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16 + i * 0.02);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t + i * 0.018);
+      osc.stop(t + 0.18 + i * 0.02);
+    });
+  }
+
+  public playShieldBreak(): void {
+    const ctx = this.ensureReady();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(920, t);
+    osc.frequency.exponentialRampToValueAtTime(210, t + 0.18);
+    gain.gain.setValueAtTime(0.11, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.21);
+  }
+
+  public playPhase(): void {
+    const ctx = this.ensureReady();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(420, t);
+    osc.frequency.exponentialRampToValueAtTime(1040, t + 0.12);
+    gain.gain.setValueAtTime(0.06, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.15);
+  }
 }

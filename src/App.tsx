@@ -293,6 +293,7 @@ export default function App() {
         <HudOverlay
           hud={hud}
           onSelectBuildTower={(type) => soloEngineRef.current?.selectBuildTower(type)}
+          onToggleBarrage={() => soloEngineRef.current?.toggleBarrageAim()}
           onSendNextWave={() => soloEngineRef.current?.sendNextWave()}
           onToggleAutoWave={() => soloEngineRef.current?.toggleAutoWave()}
           onToggleSpeed={() => soloEngineRef.current?.toggleSpeed()}
@@ -314,6 +315,7 @@ export default function App() {
             hud={hud}
             onResume={() => soloEngineRef.current?.togglePause()}
             onRestart={() => soloEngineRef.current?.restartGame()}
+            onContinueEndless={() => soloEngineRef.current?.continueEndless()}
             onTitle={() => soloEngineRef.current?.returnToTitle()}
             onOpenSurvey={() => openSurvey('solo')}
           />

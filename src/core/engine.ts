@@ -1,13 +1,20 @@
 import {
+  applyShieldedDamage,
   applySlowDebuff,
+  ARMOR_SHRED_DURATION,
   calculateMitigatedDamage,
   ENEMY_DEFS,
+  getEffectiveArmor,
   getEffectiveEnemySpeed,
   isBossEnemy,
+  isFrostShatterCombo,
+  SHATTER_ARMOR_PIERCE,
+  SHATTER_DAMAGE_MULTIPLIER,
 } from '../entities/enemies';
 import { createProjectile } from '../entities/projectiles';
 import {
   canUpgradeTower,
+  findChainTargets,
   getSellRefund,
   getTowerStats,
   rotateAngleToward,
@@ -25,12 +32,17 @@ import {
   HudSnapshot,
   INITIAL_GOLD,
   INITIAL_LIVES,
+  LightningArcEffect,
   ProjectileEntity,
   SelectedTowerSnapshot,
+  SOLO_BARRAGE_BASE_DAMAGE,
+  SOLO_BARRAGE_COOLDOWN,
+  SOLO_BARRAGE_RADIUS,
   TargetingMode,
   TILE_SIZE,
   TowerEntity,
   TowerType,
+  WaveModifier,
 } from '../types';
 import { MapId } from '../shared/mpRules';
 import { cellToWorld, createMapById, inBounds, WorldMap, worldToCell } from '../world/grid';
@@ -41,6 +53,7 @@ import {
   formatWaveSummary,
   getEnemyHpScale,
   getWaveDefinition,
+  getWaveModifierLabel,
   SpawnEvent,
   WAVES,
 } from '../world/waves';
@@ -62,23 +75,29 @@ export class GameEngine {
   private phase: GamePhase = GamePhase.Title;
   private time = 0;
   private elapsedTime = 0;
-  private speed: 1 | 2 = 1;
+  private speed: 1 | 2 | 3 = 1;
   private lives = INITIAL_LIVES;
   private maxLives = INITIAL_LIVES;
   private gold = INITIAL_GOLD;
   private totalGoldEarned = INITIAL_GOLD;
   private wave = 0;
+  private endlessMode = false;
   private waveActive = false;
   private autoWave = false;
   private betweenWaveTimer = 0;
+  private waveLivesLost = 0;
+  private activeWaveModifier: WaveModifier = 'standard';
   private enemiesDefeated = 0;
   private bestWave = 0;
   private isVictory = false;
+  private barrageCooldown = 0;
+  private barrageAiming = false;
 
   private towers: TowerEntity[] = [];
   private occupiedCells = new Set<number>();
   private enemies: EnemyEntity[] = [];
   private projectiles: ProjectileEntity[] = [];
+  private lightningArcs: LightningArcEffect[] = [];
   private currentPath: GridCoord[] = [];
   private distanceField: number[][] = [];
 
@@ -258,7 +277,7 @@ export class GameEngine {
   }
 
   public toggleSpeed(): void {
-    this.speed = this.speed === 1 ? 2 : 1;
+    this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 3 : 1;
     this.hudDirty = true;
     this.pushHudSnapshot(true);
   }
@@ -276,9 +295,40 @@ export class GameEngine {
     this.pushHudSnapshot(true);
   }
 
+  public toggleBarrageAim(): void {
+    this.sound.unlock();
+    if (this.phase !== GamePhase.Playing) return;
+    if (this.barrageAiming) {
+      this.barrageAiming = false;
+    } else if (this.barrageCooldown > 0.05) {
+      this.sound.playInvalid();
+      this.showToast(`Arrow Rain ready in ${Math.ceil(this.barrageCooldown)}s`, 'warn', 1.4);
+    } else {
+      this.barrageAiming = true;
+      this.selectedBuildTower = null;
+      this.selectedTowerId = null;
+    }
+    this.hudDirty = true;
+    this.pushHudSnapshot(true);
+  }
+
+  public continueEndless(): void {
+    this.sound.unlock();
+    if (this.phase !== GamePhase.Victory) return;
+    this.endlessMode = true;
+    this.isVictory = false;
+    this.phase = GamePhase.Playing;
+    this.betweenWaveTimer = BETWEEN_WAVE_DURATION;
+    this.syncBodyState();
+    this.showToast('Endless Mode engaged! Survive as long as you can.', 'good', 3.2);
+    this.hudDirty = true;
+    this.pushHudSnapshot(true);
+  }
+
   public selectBuildTower(type: TowerType | null): void {
     this.sound.unlock();
     if (this.phase !== GamePhase.Playing) return;
+    this.barrageAiming = false;
     if (this.selectedBuildTower === type) {
       this.selectedBuildTower = null;
     } else {
@@ -293,6 +343,7 @@ export class GameEngine {
   public cancelSelection(): void {
     this.selectedBuildTower = null;
     this.selectedTowerId = null;
+    this.barrageAiming = false;
     this.lastHoverKey = -1;
     this.hudDirty = true;
     this.pushHudSnapshot(true);
@@ -302,7 +353,7 @@ export class GameEngine {
     this.sound.unlock();
     if (this.phase !== GamePhase.Playing || this.waveActive) return;
     const nextWaveNum = this.wave + 1;
-    const def = getWaveDefinition(nextWaveNum);
+    const def = getWaveDefinition(nextWaveNum, this.endlessMode);
     if (!def) return;
 
     // Award early-send bonus gold if called while countdown timer is running
@@ -319,19 +370,23 @@ export class GameEngine {
 
     this.wave = nextWaveNum;
     this.waveActive = true;
+    this.waveLivesLost = 0;
+    this.activeWaveModifier = def.modifier ?? 'standard';
     this.betweenWaveTimer = 0;
     this.waveElapsed = 0;
     this.spawnQueue = buildSpawnSchedule(def);
     this.waveTotalEnemies = this.spawnQueue.length;
     const hasTitan = def.groups.some((g) => g.type === EnemyType.Titan);
     const hasBoss = def.groups.some((g) => isBossEnemy(g.type));
+    const modLabel = getWaveModifierLabel(def.modifier);
+    const modSuffix = modLabel ? ` [${modLabel}]` : '';
     this.sound.playWaveHorn();
     this.showToast(
       hasTitan
-        ? `COLOSSUS Wave ${def.waveNumber}: ${def.title}!`
+        ? `COLOSSUS Wave ${def.waveNumber}: ${def.title}${modSuffix}!`
         : hasBoss
-          ? `BOSS Wave ${def.waveNumber}: ${def.title}!`
-          : `Wave ${def.waveNumber}: ${def.title}`,
+          ? `BOSS Wave ${def.waveNumber}: ${def.title}${modSuffix}!`
+          : `Wave ${def.waveNumber}: ${def.title}${modSuffix}`,
       hasBoss ? 'warn' : 'info',
       hasBoss ? 3.4 : 2.6,
     );
@@ -392,9 +447,14 @@ export class GameEngine {
     this.gold = INITIAL_GOLD;
     this.totalGoldEarned = INITIAL_GOLD;
     this.wave = 0;
+    this.endlessMode = false;
     this.waveActive = false;
     this.waveTotalEnemies = 0;
+    this.waveLivesLost = 0;
+    this.activeWaveModifier = 'standard';
     this.betweenWaveTimer = 0;
+    this.barrageCooldown = 0;
+    this.barrageAiming = false;
     this.elapsedTime = 0;
     this.enemiesDefeated = 0;
     this.isVictory = false;
@@ -403,6 +463,7 @@ export class GameEngine {
     this.occupiedCells.clear();
     this.enemies = [];
     this.projectiles = [];
+    this.lightningArcs = [];
     this.spawnQueue = [];
     this.selectedTowerId = null;
     this.selectedBuildTower = null;
@@ -460,6 +521,12 @@ export class GameEngine {
       return;
     }
 
+    // Active Solo Arrow Rain Barrage cast
+    if (this.barrageAiming) {
+      this.castBarrage(worldX, worldY);
+      return;
+    }
+
     const cell = worldToCell(worldX, worldY);
     if (!inBounds(cell.col, cell.row)) {
       this.cancelSelection();
@@ -484,6 +551,37 @@ export class GameEngine {
       this.hudDirty = true;
       this.pushHudSnapshot(true);
     }
+  }
+
+  private castBarrage(wx: number, wy: number): void {
+    this.barrageAiming = false;
+    if (this.barrageCooldown > 0.05) return;
+    this.barrageCooldown = SOLO_BARRAGE_COOLDOWN;
+
+    const radiusPx = SOLO_BARRAGE_RADIUS * TILE_SIZE;
+    const radiusSq = radiusPx * radiusPx;
+    const dmg = SOLO_BARRAGE_BASE_DAMAGE + Math.max(1, this.wave) * 12;
+    let hits = 0;
+
+    for (let i = 0; i < this.enemies.length; i++) {
+      const e = this.enemies[i];
+      if (e.dead || e.reachedBase) continue;
+      const dx = e.x - wx;
+      const dy = e.y - wy;
+      if (dx * dx + dy * dy <= radiusSq) {
+        hits++;
+        this.damageEnemy(e, dmg, null, { armorPierce: 0.35, shredArmor: true });
+      }
+    }
+
+    this.sound.playBarrage();
+    this.particles.burst(wx, wy, 36, 26, ['#fb923c', '#fde047', '#f8fafc', '#ef4444'], 165, 220, 4.6);
+    this.particles.spawnShockwave(wx, wy, radiusPx, '#fb923c', 0.44);
+    this.particles.spawnPopup(wx, wy - 20, hits > 0 ? `VOLLEY! ×${hits}` : 'ARROW RAIN', '#fde047', 1.25);
+    this.trauma = Math.min(1, this.trauma + 0.36);
+    this.hitstopTimer = Math.max(this.hitstopTimer, 0.036);
+    this.hudDirty = true;
+    this.pushHudSnapshot(true);
   }
 
   private tryPlaceTower(type: TowerType, cell: GridCoord): void {
@@ -557,7 +655,10 @@ export class GameEngine {
         return;
       }
       if (this.input.consumeKey('Escape')) {
-        if (this.phase === GamePhase.Playing && (this.selectedBuildTower || this.selectedTowerId !== null)) {
+        if (
+          this.phase === GamePhase.Playing &&
+          (this.selectedBuildTower || this.selectedTowerId !== null || this.barrageAiming)
+        ) {
           this.cancelSelection();
         } else {
           this.togglePause();
@@ -571,6 +672,8 @@ export class GameEngine {
     if (this.input.consumeKey('Digit1')) this.selectBuildTower(TowerType.Archer);
     if (this.input.consumeKey('Digit2')) this.selectBuildTower(TowerType.Mortar);
     if (this.input.consumeKey('Digit3')) this.selectBuildTower(TowerType.Frost);
+    if (this.input.consumeKey('Digit4')) this.selectBuildTower(TowerType.Arc);
+    if (this.input.consumeKey('KeyQ')) this.toggleBarrageAim();
     if (this.input.consumeKey('Space')) {
       if (!this.waveActive) this.sendNextWave();
     }
@@ -646,6 +749,12 @@ export class GameEngine {
       shakeY,
       particles: this.particles,
       baseHitFlash: this.baseHitFlash,
+      barrageAimWorld:
+        this.barrageAiming && this.input.pointerInside
+          ? { x: this.input.worldX, y: this.input.worldY }
+          : null,
+      barrageRadiusPx: SOLO_BARRAGE_RADIUS * TILE_SIZE,
+      lightningArcs: this.lightningArcs,
     });
 
     // Throttled HUD pushes so React never reconciles at 60Hz needlessly
@@ -719,6 +828,18 @@ export class GameEngine {
   }
 
   private stepSimulation(dt: number): void {
+    // Active skill cooldown & lightning arc decay
+    if (this.barrageCooldown > 0) {
+      this.barrageCooldown = Math.max(0, this.barrageCooldown - dt);
+      if (this.barrageCooldown === 0) this.hudDirty = true;
+    }
+    for (let i = this.lightningArcs.length - 1; i >= 0; i--) {
+      this.lightningArcs[i].life -= dt;
+      if (this.lightningArcs[i].life <= 0) {
+        this.lightningArcs.splice(i, 1);
+      }
+    }
+
     // 1. Wave spawning & between-wave countdown
     if (this.waveActive) {
       this.waveElapsed += dt;
@@ -731,7 +852,7 @@ export class GameEngine {
       if (this.spawnQueue.length === 0 && aliveCount === 0) {
         this.completeWave();
       }
-    } else if (this.wave > 0 && this.wave < WAVES.length) {
+    } else if (this.wave > 0 && (this.endlessMode || this.wave < WAVES.length)) {
       if (this.autoWave) {
         this.betweenWaveTimer -= dt;
         if (this.betweenWaveTimer <= 0) {
@@ -750,34 +871,52 @@ export class GameEngine {
     this.updateProjectiles(dt);
   }
 
-  private spawnEnemy(type: EnemyType): void {
+  private spawnEnemy(
+    type: EnemyType,
+    override?: { x: number; y: number; path: GridCoord[]; pathIndex: number; angle?: number },
+  ): void {
     const def = ENEMY_DEFS[type];
     const hpScale = getEnemyHpScale(this.wave);
     const maxHp = Math.round(def.maxHp * hpScale);
+    const maxShield = def.shieldRatio ? Math.round(maxHp * def.shieldRatio) : 0;
     const sp = cellToWorld(this.map.spawn.col, this.map.spawn.row);
-    const path = this.currentPath.length > 0 ? this.currentPath.slice() : [this.map.spawn, this.map.base];
+    const path = override
+      ? override.path
+      : this.currentPath.length > 0
+        ? this.currentPath.slice()
+        : [this.map.spawn, this.map.base];
+
+    const speedMod = this.activeWaveModifier === 'haste' ? 1.18 : 1;
+    const armorMod = this.activeWaveModifier === 'armored' ? 3 : 0;
+    const rewardMod = this.activeWaveModifier === 'bounty' ? 1.5 : 1;
 
     this.enemies.push({
       id: this.nextEntityId++,
       type,
-      x: sp.x - 10,
-      y: sp.y,
-      angle: 0,
+      x: override ? override.x : sp.x - 10,
+      y: override ? override.y : sp.y,
+      angle: override?.angle ?? 0,
       hp: maxHp,
       maxHp,
-      armor: def.armor,
-      baseSpeed: def.speed,
-      reward: def.reward,
+      armor: def.armor + armorMod,
+      baseSpeed: def.speed * speedMod,
+      reward: Math.round(def.reward * rewardMod),
       livesCost: def.livesCost,
       slowTimer: 0,
       slowFactor: 0,
       slowResist: def.slowResist,
       healTimer: def.healInterval ? def.healInterval * 0.65 : undefined,
+      warhornTimer: def.warhornInterval ? def.warhornInterval * 0.6 : undefined,
+      shield: maxShield > 0 ? maxShield : undefined,
+      maxShield: maxShield > 0 ? maxShield : undefined,
+      shieldDelayTimer: 0,
+      phaseTimer: 0,
+      phaseUsed: false,
       hitFlash: 0,
       walkPhase: Math.random() * Math.PI * 2,
       squash: 0,
-      distToBase: path.length * TILE_SIZE,
-      pathIndex: path.length > 1 ? 1 : 0,
+      distToBase: Math.max(0, path.length - (override?.pathIndex ?? 0)) * TILE_SIZE,
+      pathIndex: override ? override.pathIndex : path.length > 1 ? 1 : 0,
       path,
       dead: false,
       deathTimer: 0,
@@ -807,6 +946,29 @@ export class GameEngine {
         e.slowTimer = Math.max(0, e.slowTimer - dt);
         if (e.slowTimer <= 0) e.slowFactor = 0;
       }
+      if (e.hasteTimer && e.hasteTimer > 0) {
+        e.hasteTimer = Math.max(0, e.hasteTimer - dt);
+      }
+      if (e.armorShredTimer && e.armorShredTimer > 0) {
+        e.armorShredTimer = Math.max(0, e.armorShredTimer - dt);
+      }
+      if (e.phaseTimer && e.phaseTimer > 0) {
+        e.phaseTimer = Math.max(0, e.phaseTimer - dt);
+      }
+
+      // Regen wave modifier steadily mends all living foes
+      if (this.activeWaveModifier === 'regen' && e.hp < e.maxHp) {
+        e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.022 * dt);
+      }
+
+      // Shieldbearer energy shield regeneration after brief combat break
+      if (e.maxShield && e.maxShield > 0) {
+        if (e.shieldDelayTimer && e.shieldDelayTimer > 0) {
+          e.shieldDelayTimer = Math.max(0, e.shieldDelayTimer - dt);
+        } else if ((e.shield ?? 0) < e.maxShield) {
+          e.shield = Math.min(e.maxShield, (e.shield ?? 0) + e.maxShield * 0.14 * dt);
+        }
+      }
 
       // Runepriest Shaman periodic healing pulse for wounded nearby allies
       if (e.type === EnemyType.Shaman && e.healTimer !== undefined) {
@@ -834,6 +996,29 @@ export class GameEngine {
           } else {
             e.healTimer = 0.45;
           }
+        }
+      }
+
+      // Warlord periodic Warhorn haste aura surge
+      if (e.type === EnemyType.Warlord && e.warhornTimer !== undefined) {
+        e.warhornTimer -= dt;
+        if (e.warhornTimer <= 0) {
+          const def = ENEMY_DEFS[EnemyType.Warlord];
+          const radiusPx = (def.warhornRadius ?? 2.5) * TILE_SIZE;
+          const radiusSq = radiusPx * radiusPx;
+          const dur = def.warhornDuration ?? 2.6;
+          for (let j = 0; j < this.enemies.length; j++) {
+            const ally = this.enemies[j];
+            if (ally.dead || ally.reachedBase) continue;
+            const dx = ally.x - e.x;
+            const dy = ally.y - e.y;
+            if (dx * dx + dy * dy <= radiusSq) {
+              ally.hasteTimer = Math.max(ally.hasteTimer ?? 0, dur);
+            }
+          }
+          this.particles.spawnShockwave(e.x, e.y, radiusPx * 0.78, '#fb923c', 0.44);
+          this.particles.burst(e.x, e.y, 22, 8, ['#fde047', '#fb923c', '#f87171'], 78, 95, 3.2);
+          e.warhornTimer = def.warhornInterval ?? 5.5;
         }
       }
 
@@ -878,6 +1063,7 @@ export class GameEngine {
       if (e.pathIndex >= e.path.length || Math.hypot(basePos.x - e.x, basePos.y - e.y) < 14) {
         e.reachedBase = true;
         this.lives = Math.max(0, this.lives - e.livesCost);
+        this.waveLivesLost += e.livesCost;
         this.baseHitFlash = 1;
         this.trauma = Math.min(1, this.trauma + 0.52);
         this.sound.playBaseHit();
@@ -909,10 +1095,35 @@ export class GameEngine {
       t.angle = rotateAngleToward(t.angle, aimAngle, dt * (t.type === TowerType.Mortar ? 4.8 : 9.5));
 
       const angleDiff = Math.abs(Math.atan2(Math.sin(aimAngle - t.angle), Math.cos(aimAngle - t.angle)));
-      if (t.cooldown <= 0 && (t.type === TowerType.Frost || angleDiff < 0.45)) {
+      if (t.cooldown <= 0 && (t.type === TowerType.Frost || t.type === TowerType.Arc || angleDiff < 0.45)) {
         const stats = getTowerStats(t);
         t.cooldown = 1 / stats.fireRate;
         t.recoil = 1;
+
+        // Instant chain lightning for Tesla Spire (Arc)
+        if (t.type === TowerType.Arc) {
+          const chainMax = stats.chainCount ?? 3;
+          const armorPierce = stats.armorPierce ?? 0.5;
+          const targets = findChainTargets(target, this.enemies, chainMax, 2.35 * TILE_SIZE);
+          const arcPts: Array<{ x: number; y: number; z: number }> = [
+            { x: t.x, y: t.y, z: 42 + t.tier * 3 },
+          ];
+          for (let j = 0; j < targets.length; j++) {
+            const victim = targets[j];
+            arcPts.push({ x: victim.x, y: victim.y, z: 18 });
+            const falloff = Math.pow(0.86, j);
+            this.damageEnemy(victim, stats.damage * falloff, t, { armorPierce });
+            this.particles.burst(victim.x, victim.y, 16, 4, ['#a78bfa', '#67e8f9', '#f5f3ff'], 72, 120, 2.6);
+          }
+          this.lightningArcs.push({
+            points: arcPts,
+            life: 0.16,
+            maxLife: 0.16,
+            tier: t.tier,
+          });
+          this.sound.playLightning();
+          continue;
+        }
 
         // Slight lead prediction for mortar shells so artillery feels skillful and fair
         let leadX = target.x;
@@ -993,6 +1204,8 @@ export class GameEngine {
       const splashSq = splashPx * splashPx;
       let hitCount = 0;
 
+      let shatterCount = 0;
+
       for (let i = 0; i < this.enemies.length; i++) {
         const e = this.enemies[i];
         if (e.dead || e.reachedBase) continue;
@@ -1001,15 +1214,29 @@ export class GameEngine {
         if (dx * dx + dy * dy <= splashSq) {
           hitCount++;
           const falloff = p.kind === 'mortar' ? Math.max(0.55, 1 - Math.hypot(dx, dy) / (splashPx * 1.35)) : 1;
-          this.damageEnemy(e, p.damage * falloff, sourceTower);
+          const isShatter = isFrostShatterCombo(p.kind, e.slowTimer);
+          const dmg = isShatter ? p.damage * falloff * SHATTER_DAMAGE_MULTIPLIER : p.damage * falloff;
+          this.damageEnemy(e, dmg, sourceTower, {
+            armorPierce: isShatter ? SHATTER_ARMOR_PIERCE : 0,
+            shredArmor: p.kind === 'mortar',
+          });
+          if (isShatter) {
+            shatterCount++;
+            this.particles.burst(e.x, e.y, 16, 10, ['#e0f2fe', '#67e8f9', '#38bdf8'], 110, 140, 3.8);
+          }
           if (p.slowFactor > 0) {
             applySlowDebuff(e, p.slowFactor, p.slowDuration);
           }
         }
       }
 
+      if (shatterCount > 0) {
+        this.sound.playShatter();
+        this.particles.spawnPopup(p.targetX, p.targetY - 22, 'SHATTER!', '#67e8f9', 1.2);
+      }
+
       if (p.kind === 'mortar') {
-        this.sound.playExplosion(hitCount >= 3);
+        this.sound.playExplosion(hitCount >= 3 || shatterCount > 0);
         this.particles.burst(
           p.targetX,
           p.targetY,
@@ -1052,18 +1279,64 @@ export class GameEngine {
     }
   }
 
-  private damageEnemy(enemy: EnemyEntity, rawDamage: number, source: TowerEntity | null): void {
-    const dealt = calculateMitigatedDamage(rawDamage, enemy.armor);
-    enemy.hp -= dealt;
+  private damageEnemy(
+    enemy: EnemyEntity,
+    rawDamage: number,
+    source: TowerEntity | null,
+    opts?: { armorPierce?: number; shredArmor?: boolean },
+  ): void {
+    const effectiveArmor = getEffectiveArmor(enemy, opts?.armorPierce ?? 0);
+    const dealt = calculateMitigatedDamage(rawDamage, effectiveArmor);
+    const def = ENEMY_DEFS[enemy.type];
+    const shieldRes = applyShieldedDamage(enemy, dealt, def.shieldRegenDelay ?? 3.2);
+    if (shieldRes.shieldBroken) {
+      this.sound.playShieldBreak();
+      this.particles.burst(enemy.x, enemy.y, 16, 12, ['#22d3ee', '#a5f3fc', '#f8fafc'], 110, 140, 3.6);
+      this.particles.spawnPopup(enemy.x, enemy.y - 16, 'SHIELD BREAK', '#67e8f9', 1.0);
+    }
+    if (opts?.shredArmor && enemy.armor > 0) {
+      enemy.armorShredTimer = ARMOR_SHRED_DURATION;
+    }
+
     enemy.hitFlash = 1;
     enemy.squash = 0.85;
     if (source) source.damageDealt += dealt;
+
+    // Phantom one-time phase blink burst below 55% HP
+    if (
+      def.phaseBlink &&
+      !enemy.dead &&
+      !enemy.phaseUsed &&
+      enemy.hp > 0 &&
+      enemy.hp / enemy.maxHp <= 0.55
+    ) {
+      enemy.phaseUsed = true;
+      enemy.phaseTimer = 1.6;
+      this.sound.playPhase();
+      this.particles.burst(enemy.x, enemy.y, 14, 10, ['#67e8f9', '#e0f2fe', '#38bdf8'], 90, 100, 3);
+      this.particles.spawnPopup(enemy.x, enemy.y - 16, 'PHASE!', '#67e8f9', 0.95);
+    }
 
     if (enemy.hp <= 0 && !enemy.dead) {
       enemy.dead = true;
       enemy.deathTimer = 0.36;
       enemy.deathAngle = enemy.angle;
       if (source) source.kills++;
+
+      // Broodmother splits into child Swarmers along the live path
+      if (def.splitType && def.splitCount && def.splitCount > 0) {
+        for (let k = 0; k < def.splitCount; k++) {
+          const offset = (k - (def.splitCount - 1) * 0.5) * 14;
+          this.spawnEnemy(def.splitType, {
+            x: enemy.x - Math.sin(enemy.angle) * offset,
+            y: enemy.y + Math.cos(enemy.angle) * offset,
+            path: enemy.path.slice(),
+            pathIndex: enemy.pathIndex,
+            angle: enemy.angle,
+          });
+        }
+        this.particles.burst(enemy.x, enemy.y, 14, 12, ['#c084fc', '#a855f7', '#fde047'], 95, 130, 3.6);
+      }
 
       this.gold += enemy.reward;
       this.totalGoldEarned += enemy.reward;
@@ -1105,12 +1378,20 @@ export class GameEngine {
 
   private completeWave(): void {
     this.waveActive = false;
-    const def = getWaveDefinition(this.wave);
-    if (def) {
-      this.gold += def.clearBonus;
-      this.totalGoldEarned += def.clearBonus;
-      const bp = cellToWorld(this.map.base.col, this.map.base.row);
-      this.particles.spawnPopup(bp.x, bp.y - 24, `Wave Clear +${def.clearBonus}g`, '#4ade80', 1.2);
+    const def = getWaveDefinition(this.wave, this.endlessMode);
+    const bp = cellToWorld(this.map.base.col, this.map.base.row);
+    const flawlessBonus = this.waveLivesLost === 0 ? 10 + this.wave * 2 : 0;
+    const totalBonus = (def?.clearBonus ?? 0) + flawlessBonus;
+    if (totalBonus > 0) {
+      this.gold += totalBonus;
+      this.totalGoldEarned += totalBonus;
+      this.particles.spawnPopup(
+        bp.x,
+        bp.y - 24,
+        flawlessBonus > 0 ? `Flawless! +${totalBonus}g` : `Wave Clear +${totalBonus}g`,
+        flawlessBonus > 0 ? '#fde047' : '#4ade80',
+        1.22,
+      );
     }
 
     if (this.wave > this.bestWave) {
@@ -1118,13 +1399,19 @@ export class GameEngine {
       saveBestWave(this.bestWave);
     }
 
-    if (this.wave >= WAVES.length) {
+    if (!this.endlessMode && this.wave >= WAVES.length) {
       this.triggerVictory();
       return;
     }
 
     this.betweenWaveTimer = BETWEEN_WAVE_DURATION;
-    this.showToast(`Wave ${this.wave} cleared! +${def?.clearBonus ?? 0}g`, 'good', 2.4);
+    this.showToast(
+      flawlessBonus > 0
+        ? `Flawless Wave ${this.wave}! +${totalBonus}g`
+        : `Wave ${this.wave} cleared! +${totalBonus}g`,
+      'good',
+      2.6,
+    );
     this.hudDirty = true;
     this.pushHudSnapshot(true);
   }
@@ -1170,6 +1457,7 @@ export class GameEngine {
       fireRate: stats.fireRate,
       splashRadius: stats.splashRadius,
       slowPercent: Math.round(stats.slowFactor * 100),
+      chainCount: stats.chainCount ?? 0,
       targeting: t.targeting,
       upgradeCost: stats.upgradeCost,
       sellRefund: getSellRefund(t),
@@ -1181,6 +1469,7 @@ export class GameEngine {
       nextTierFireRate: nextStats ? nextStats.fireRate : null,
       nextTierSplash: nextStats ? nextStats.splashRadius : null,
       nextTierSlowPercent: nextStats ? Math.round(nextStats.slowFactor * 100) : null,
+      nextTierChainCount: nextStats ? (nextStats.chainCount ?? null) : null,
     };
   }
 
@@ -1189,19 +1478,22 @@ export class GameEngine {
     this.hudDirty = false;
     const enemiesRemaining =
       this.spawnQueue.length + this.enemies.filter((e) => !e.dead && !e.reachedBase).length;
+    const canHaveNextWave = this.endlessMode || this.wave < WAVES.length;
     const earlySendBonus =
-      !this.waveActive && this.wave > 0 && this.wave < WAVES.length
+      !this.waveActive && this.wave > 0 && canHaveNextWave
         ? calculateEarlySendBonus(this.betweenWaveTimer, BETWEEN_WAVE_DURATION, this.wave + 1)
         : 0;
 
-    const nextDef = !this.waveActive && this.wave < WAVES.length ? getWaveDefinition(this.wave + 1) : null;
+    const nextDef = !this.waveActive && canHaveNextWave ? getWaveDefinition(this.wave + 1, this.endlessMode) : null;
     let nextWaveTitle = '';
     let nextWaveSummary = '';
     let nextWaveIsBoss = false;
+    let nextWaveModifier: WaveModifier = 'standard';
     if (nextDef) {
       nextWaveTitle = nextDef.title;
       nextWaveIsBoss = nextDef.groups.some((g) => isBossEnemy(g.type));
       nextWaveSummary = formatWaveSummary(nextDef);
+      nextWaveModifier = nextDef.modifier ?? 'standard';
     }
 
     this.onHudUpdate({
@@ -1212,6 +1504,7 @@ export class GameEngine {
       gold: Math.round(this.gold),
       wave: this.wave,
       totalWaves: WAVES.length,
+      endlessMode: this.endlessMode,
       waveActive: this.waveActive,
       autoWave: this.autoWave,
       betweenWaveTimer: Math.max(0, this.betweenWaveTimer),
@@ -1222,6 +1515,9 @@ export class GameEngine {
       muted: this.sound.isMuted(),
       selectedBuildTower: this.selectedBuildTower,
       selectedTower: this.buildSelectedTowerSnapshot(),
+      barrageCooldown: this.barrageCooldown,
+      barrageMaxCooldown: SOLO_BARRAGE_COOLDOWN,
+      barrageAiming: this.barrageAiming,
       pathLength: Math.max(0, this.currentPath.length - 1),
       enemiesDefeated: this.enemiesDefeated,
       totalGoldEarned: Math.round(this.totalGoldEarned),
@@ -1233,6 +1529,7 @@ export class GameEngine {
       nextWaveTitle,
       nextWaveSummary,
       nextWaveIsBoss,
+      nextWaveModifier,
     });
   }
 }

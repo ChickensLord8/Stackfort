@@ -153,9 +153,9 @@ export function TitleOverlay({
           </button>
         </div>
 
-        {/* Single unified segmented map track */}
+        {/* Single unified segmented map track (5 arena maps) */}
         <div
-          className="segmented-track mt-6 inline-flex items-center gap-0.5"
+          className="segmented-track mt-6 flex max-w-full flex-wrap items-center justify-center gap-0.5 sm:flex-nowrap"
           role="group"
           aria-label="Choose arena map"
         >
@@ -169,11 +169,12 @@ export function TitleOverlay({
                 data-map-select={id}
                 aria-pressed={active}
                 onClick={() => onSelectMap(id)}
-                className={`segmented-tab cursor-pointer min-h-[36px] px-3.5 sm:px-4 py-1.5 font-display text-sm sm:text-[15px] font-bold tracking-wide whitespace-nowrap ${
+                className={`segmented-tab cursor-pointer min-h-[36px] px-2.5 sm:px-3.5 py-1.5 font-display text-sm sm:text-[15px] font-bold tracking-wide whitespace-nowrap ${
                   active ? 'segmented-tab-active' : ''
                 }`}
               >
-                {def.name}
+                <span className="sm:hidden">{def.shortName}</span>
+                <span className="hidden sm:inline">{def.name}</span>
               </button>
             );
           })}

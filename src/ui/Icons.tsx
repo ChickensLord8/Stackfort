@@ -328,6 +328,25 @@ export function TowerIcon({ type, className = 'w-9 h-9' }: { type: TowerType; cl
       </svg>
     );
   }
+  if (type === TowerType.Arc) {
+    return (
+      <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
+        <ellipse cx="20" cy="33.5" rx="13" ry="4" fill="#120d20" opacity="0.58" />
+        {/* Gunmetal plinth */}
+        <path d="M9 26.5l11 5.2 11-5.2v4.8L20 36 9 31.3z" fill="#4f5866" stroke="#151922" strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M20 31.7l11-5.2v4.8L20 36z" fill="#373f4d" stroke="#151922" strokeWidth="1.4" strokeLinejoin="round" />
+        {/* Copper coil rings */}
+        <ellipse cx="20" cy="24" rx="8.5" ry="3.2" fill="#c87c3e" stroke="#24150a" strokeWidth="1.4" />
+        <ellipse cx="20" cy="19.5" rx="6.8" ry="2.6" fill="#8b5cf6" stroke="#1e1338" strokeWidth="1.4" />
+        <ellipse cx="20" cy="15.5" rx="5.2" ry="2.1" fill="#c87c3e" stroke="#24150a" strokeWidth="1.3" />
+        {/* Glowing Tesla sphere orb */}
+        <circle cx="20" cy="9.8" r="5.6" fill="#a78bfa" stroke="#1e1b4b" strokeWidth="1.6" />
+        <circle cx="18.6" cy="8.4" r="2.2" fill="#ecfeff" />
+        {/* Crackling lightning bolts */}
+        <path d="M12.5 8l-3.5 3.5 2.4.8-2.2 3.2M27.5 8l3.5 3.5-2.4.8 2.2 3.2" fill="none" stroke="#67e8f9" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
   return (
     <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
       <ellipse cx="20" cy="33.5" rx="12.5" ry="3.8" fill="#0d1820" opacity="0.58" />
@@ -451,6 +470,53 @@ export function EnemyUnitIcon({ type, className = 'w-9 h-9' }: { type: string; c
         <path d="M30 14v18" stroke="#713f12" strokeWidth="2.4" strokeLinecap="round" />
         <circle cx="30" cy="11.5" r="4.8" fill="#34d399" stroke="#fde047" strokeWidth="1.6" />
         <circle cx="29" cy="10.2" r="1.5" fill="#ecfdf5" />
+      </svg>
+    );
+  }
+  if (type === 'splitter') {
+    return (
+      <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
+        <ellipse cx="20" cy="33" rx="13" ry="3.8" fill="#1a0626" opacity="0.55" />
+        <ellipse cx="20" cy="24" rx="12" ry="8.5" fill="#6b21a8" stroke="#240836" strokeWidth="1.8" />
+        <circle cx="15" cy="17.5" r="4.2" fill="#e879f9" stroke="#4a044e" strokeWidth="1.2" />
+        <circle cx="25" cy="17.5" r="4.2" fill="#e879f9" stroke="#4a044e" strokeWidth="1.2" />
+        <circle cx="20" cy="13.8" r="4.6" fill="#f5d0fe" stroke="#4a044e" strokeWidth="1.2" />
+        <circle cx="16.5" cy="26" r="1.6" fill="#fef08a" />
+        <circle cx="23.5" cy="26" r="1.6" fill="#fef08a" />
+      </svg>
+    );
+  }
+  if (type === 'wraith') {
+    return (
+      <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
+        <ellipse cx="20" cy="34" rx="10" ry="3" fill="#082f49" opacity="0.45" />
+        <path d="M11 31l3-15c1-6 11-6 12 0l3 15-4.5-3.2L20 31.5l-4.5-3.7z" fill="#312e81" stroke="#38bdf8" strokeWidth="1.6" strokeLinejoin="round" />
+        <circle cx="20" cy="13.5" r="6" fill="#4338ca" stroke="#67e8f9" strokeWidth="1.5" />
+        <circle cx="17.8" cy="13.8" r="1.5" fill="#67e8f9" />
+        <circle cx="22.2" cy="13.8" r="1.5" fill="#67e8f9" />
+      </svg>
+    );
+  }
+  if (type === 'bulwark') {
+    return (
+      <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
+        <ellipse cx="20" cy="33.5" rx="13" ry="3.8" fill="#082f49" opacity="0.56" />
+        <rect x="10" y="14" width="20" height="17" rx="4" fill="#475569" stroke="#0f172a" strokeWidth="1.8" />
+        <circle cx="20" cy="12" r="5.5" fill="#94a3b8" stroke="#0f172a" strokeWidth="1.6" />
+        <rect x="16" y="11" width="8" height="2" rx="1" fill="#67e8f9" />
+        <path d="M22 16l10 2v8c0 4-3 6-5 7-2-1-5-3-5-7z" fill="#06b6d4" stroke="#ecfeff" strokeWidth="1.4" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (type === 'warlord') {
+    return (
+      <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
+        <ellipse cx="20" cy="33.5" rx="13.5" ry="3.8" fill="#2a0808" opacity="0.58" />
+        <path d="M31 6v26" stroke="#eab308" strokeWidth="2.2" strokeLinecap="round" />
+        <path d="M31 7l-9 3.5 9 3.5z" fill="#ef4444" stroke="#7f1d1d" strokeWidth="1.1" strokeLinejoin="round" />
+        <rect x="8" y="14.5" width="19" height="17" rx="4.5" fill="#991b1b" stroke="#2c0a0a" strokeWidth="1.8" />
+        <circle cx="17.5" cy="12" r="5.8" fill="#f59e0b" stroke="#2c1204" strokeWidth="1.6" />
+        <rect x="14" y="11" width="7" height="2.2" rx="0.8" fill="#1e0b08" />
       </svg>
     );
   }

@@ -47,11 +47,23 @@ function addBaseRimProps(
   biome: MapId,
 ): void {
   const treeA: SceneryProp['kind'] =
-    biome === 'twin_pillars' ? 'autumn_tree' : biome === 'canyon' ? 'pineSpruce' : 'pineA';
+    biome === 'twin_pillars' || biome === 'fortress_pass'
+      ? 'autumn_tree'
+      : biome === 'canyon' || biome === 'crossroads'
+        ? 'pineSpruce'
+        : 'pineA';
   const treeB: SceneryProp['kind'] =
-    biome === 'twin_pillars' ? 'cypress' : biome === 'canyon' ? 'pineB' : 'pineB';
+    biome === 'twin_pillars' || biome === 'fortress_pass'
+      ? 'cypress'
+      : biome === 'canyon' || biome === 'crossroads'
+        ? 'pineB'
+        : 'pineB';
   const treeC: SceneryProp['kind'] =
-    biome === 'twin_pillars' ? 'autumn_tree' : biome === 'canyon' ? 'pineSpruce' : 'oak';
+    biome === 'twin_pillars' || biome === 'fortress_pass'
+      ? 'autumn_tree'
+      : biome === 'canyon' || biome === 'crossroads'
+        ? 'pineSpruce'
+        : 'oak';
 
   const rimSpots: Array<{ col: number; row: number; kind: SceneryProp['kind']; ox?: number; oy?: number; sc?: number }> = [
     // North forest border
@@ -419,9 +431,200 @@ export function createCanyonMap(): WorldMap {
   return { id: 'canyon', cols, rows, tiles, spawn, base, props };
 }
 
+/**
+ * Serpent Pass: sun-drenched desert sandstone canyon with staggered rock walls carving a natural S-curve.
+ */
+export function createFortressPassMap(): WorldMap {
+  const cols = GRID_COLS;
+  const rows = GRID_ROWS;
+  const tiles: TileType[][] = Array.from({ length: rows }, () =>
+    Array.from({ length: cols }, () => TileType.Grass),
+  );
+
+  for (let c = 0; c < cols; c++) {
+    tiles[0][c] = TileType.Water;
+    tiles[rows - 1][c] = TileType.Water;
+  }
+
+  // Two staggered sandstone spurs creating a long natural S-curve ambush pass
+  const rockCells: GridCoord[] = [
+    // West canyon spur hanging from north bank
+    { col: 6, row: 2 },
+    { col: 6, row: 3 },
+    { col: 6, row: 4 },
+    { col: 6, row: 5 },
+    { col: 6, row: 6 },
+    // Center oasis rock island
+    { col: 11, row: 5 },
+    // East canyon spur rising from south bank
+    { col: 15, row: 5 },
+    { col: 15, row: 6 },
+    { col: 15, row: 7 },
+    { col: 15, row: 8 },
+    { col: 15, row: 9 },
+  ];
+  for (const r of rockCells) {
+    tiles[r.row][r.col] = TileType.Rock;
+  }
+
+  const spawn: GridCoord = { col: 1, row: 3 };
+  const base: GridCoord = { col: 20, row: 8 };
+
+  tiles[spawn.row][0] = TileType.Path;
+  tiles[spawn.row][spawn.col] = TileType.Spawn;
+  tiles[spawn.row][2] = TileType.Path;
+  tiles[base.row][base.col] = TileType.Base;
+  tiles[base.row][cols - 1] = TileType.Path;
+  tiles[base.row][19] = TileType.Path;
+
+  const rng = createRng(63109);
+  const props: SceneryProp[] = [];
+  let propId = 1;
+  const nextId = () => propId++;
+
+  for (const r of rockCells) {
+    props.push({
+      id: nextId(),
+      kind: r.col === 11 ? 'pillar' : 'boulder',
+      col: r.col,
+      row: r.row,
+      offsetX: 0,
+      offsetY: 0,
+      rotation: r.col === 11 ? 0 : rng() * Math.PI * 2,
+      scale: r.col === 11 ? 1.08 : 0.96,
+    });
+  }
+
+  addBaseRimProps(props, nextId, rng, 'fortress_pass');
+
+  const extraProps: Array<{ col: number; row: number; kind: SceneryProp['kind']; ox?: number; oy?: number; sc?: number }> = [
+    { col: 1, row: 2, kind: 'brazier', ox: 18, oy: 12, sc: 1 },
+    { col: 1, row: 4, kind: 'brazier', ox: 18, oy: -12, sc: 1 },
+    { col: 0, row: 2, kind: 'banner_red', ox: 18, oy: 14, sc: 1.04 },
+    { col: 0, row: 4, kind: 'banner_red', ox: 18, oy: -14, sc: 1.04 },
+    { col: 20, row: 7, kind: 'brazier', ox: -22, oy: 14, sc: 1 },
+    { col: 20, row: 9, kind: 'brazier', ox: -22, oy: -14, sc: 1 },
+    { col: 21, row: 7, kind: 'banner_blue', ox: -16, oy: 12, sc: 1.06 },
+    { col: 21, row: 9, kind: 'banner_blue', ox: -16, oy: -12, sc: 1.06 },
+    { col: 6, row: 7, kind: 'brazier', ox: 0, oy: -12, sc: 0.86 },
+    { col: 15, row: 4, kind: 'brazier', ox: 0, oy: 12, sc: 0.86 },
+    { col: 11, row: 1, kind: 'cypress', ox: 0, oy: -14, sc: 0.94 },
+    { col: 11, row: 10, kind: 'cypress', ox: 0, oy: 16, sc: 0.94 },
+  ];
+  for (const s of extraProps) {
+    props.push({
+      id: nextId(),
+      kind: s.kind,
+      col: s.col,
+      row: s.row,
+      offsetX: s.ox ?? 0,
+      offsetY: s.oy ?? 0,
+      rotation: rng() * Math.PI * 2,
+      scale: s.sc ?? 1,
+    });
+  }
+
+  return { id: 'fortress_pass', cols, rows, tiles, spawn, base, props };
+}
+
+/**
+ * Ashen Crossroads: volcanic slate highland with twin cooling pools and four central obsidian pillars forming 3 tactical lanes.
+ */
+export function createCrossroadsMap(): WorldMap {
+  const cols = GRID_COLS;
+  const rows = GRID_ROWS;
+  const tiles: TileType[][] = Array.from({ length: rows }, () =>
+    Array.from({ length: cols }, () => TileType.Grass),
+  );
+
+  for (let c = 0; c < cols; c++) {
+    tiles[0][c] = TileType.Water;
+    tiles[rows - 1][c] = TileType.Water;
+  }
+
+  // Twin water/lava basins dividing north, center, and south lanes
+  for (let c = 8; c <= 10; c++) {
+    tiles[3][c] = TileType.Water;
+    tiles[4][c] = TileType.Water;
+  }
+  for (let c = 11; c <= 13; c++) {
+    tiles[7][c] = TileType.Water;
+    tiles[8][c] = TileType.Water;
+  }
+
+  const rockCells: GridCoord[] = [
+    { col: 5, row: 5 },
+    { col: 10, row: 6 },
+    { col: 11, row: 5 },
+    { col: 16, row: 6 },
+  ];
+  for (const r of rockCells) {
+    tiles[r.row][r.col] = TileType.Rock;
+  }
+
+  const spawn: GridCoord = { col: 1, row: 6 };
+  const base: GridCoord = { col: 20, row: 5 };
+
+  tiles[spawn.row][0] = TileType.Path;
+  tiles[spawn.row][spawn.col] = TileType.Spawn;
+  tiles[spawn.row][2] = TileType.Path;
+  tiles[base.row][base.col] = TileType.Base;
+  tiles[base.row][cols - 1] = TileType.Path;
+  tiles[base.row][19] = TileType.Path;
+
+  const rng = createRng(99527);
+  const props: SceneryProp[] = [];
+  let propId = 1;
+  const nextId = () => propId++;
+
+  for (const r of rockCells) {
+    props.push({
+      id: nextId(),
+      kind: 'canyon_rock',
+      col: r.col,
+      row: r.row,
+      offsetX: 0,
+      offsetY: 0,
+      rotation: rng() * Math.PI * 2,
+      scale: r.col === 10 || r.col === 11 ? 1.06 : 1.0,
+    });
+  }
+
+  addBaseRimProps(props, nextId, rng, 'crossroads');
+
+  const extraProps: Array<{ col: number; row: number; kind: SceneryProp['kind']; ox?: number; oy?: number; sc?: number }> = [
+    { col: 1, row: 5, kind: 'brazier', ox: 18, oy: 12, sc: 1.04 },
+    { col: 1, row: 7, kind: 'brazier', ox: 18, oy: -12, sc: 1.04 },
+    { col: 0, row: 5, kind: 'banner_red', ox: 18, oy: 14, sc: 1.04 },
+    { col: 0, row: 7, kind: 'banner_red', ox: 18, oy: -14, sc: 1.04 },
+    { col: 20, row: 4, kind: 'brazier', ox: -22, oy: 14, sc: 1.04 },
+    { col: 20, row: 6, kind: 'brazier', ox: -22, oy: -14, sc: 1.04 },
+    { col: 21, row: 4, kind: 'banner_blue', ox: -16, oy: 12, sc: 1.06 },
+    { col: 21, row: 6, kind: 'banner_blue', ox: -16, oy: -12, sc: 1.06 },
+    { col: 7, row: 3, kind: 'brazier', ox: 16, oy: -4, sc: 0.88 },
+    { col: 14, row: 8, kind: 'brazier', ox: -16, oy: 4, sc: 0.88 },
+  ];
+  for (const s of extraProps) {
+    props.push({
+      id: nextId(),
+      kind: s.kind,
+      col: s.col,
+      row: s.row,
+      offsetX: s.ox ?? 0,
+      offsetY: s.oy ?? 0,
+      rotation: rng() * Math.PI * 2,
+      scale: s.sc ?? 1,
+    });
+  }
+
+  return { id: 'crossroads', cols, rows, tiles, spawn, base, props };
+}
+
 export function createMapById(mapId: MapId): WorldMap {
   if (mapId === 'twin_pillars') return createTwinPillarsMap();
   if (mapId === 'canyon') return createCanyonMap();
+  if (mapId === 'fortress_pass') return createFortressPassMap();
+  if (mapId === 'crossroads') return createCrossroadsMap();
   return createValleyMap();
 }
 
