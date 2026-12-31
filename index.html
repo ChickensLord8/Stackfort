@@ -16,7 +16,19 @@
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   </head>
   <body data-state="title" class="bg-[#1b2219] text-[#f5eedc] overflow-hidden select-none">
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shown until React mounts, and to visitors or crawlers without JavaScript. React clears
+           #root on its first render, so this never duplicates the title screen's own link.
+           Keep in sync with src/ui/NetlifyBadge.tsx and the legend in src/ui/TitleOverlay.tsx. -->
+      <div class="safe-hud fixed inset-0 flex flex-col justify-end overflow-y-auto">
+        <a href="https://www.netlify.com" target="_blank" rel="noopener noreferrer" class="pointer-events-auto mx-auto mt-3 mb-1 inline-flex min-h-[32px] shrink-0 items-center rounded-lg border border-[#b08e5c]/45 bg-[#1b1610]/86 px-3 py-1 text-xs font-medium text-[#f2e8cf] underline underline-offset-4 transition-colors hover:border-[#f2c155] hover:bg-[#2b2217] whitespace-nowrap">This site is powered by Netlify</a>
+        <div class="mx-auto mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-center text-xs font-medium text-[#f2e8cf]/92 hud-stroke shrink-0">
+          <span class="pl-5">Defender: maze towers &amp; Arrow Rain (Q)</span>
+          <span aria-hidden="true" class="hidden sm:inline opacity-55">·</span>
+          <span class="pl-5">Attacker: send waves &amp; Warhorn Haste (Q)</span>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
