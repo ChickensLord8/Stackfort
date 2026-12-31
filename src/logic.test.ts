@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  CAMPAIGN_WAVE_COUNT,
   computeCommanderRank,
+  computeEndlessStats,
+  computePlayerAchievements,
   createDefaultPlayerProfile,
+  mergeEndlessExtensionIntoProfile,
   mergeLocalBestWaveIntoProfile,
   mergeMpMatchIntoProfile,
   mergeSoloMatchIntoProfile,
@@ -621,4 +625,61 @@ test('player profile sanitization, win<=games invariants, merges, and rank progr
   assert.equal(maxRank.nextTierXp, null);
   assert.equal(maxRank.progressPct, 100);
 });
+
+test('endless mode delta-merges without double counting and unlocks endless achievements & XP', () => {
+  assert.equal(CAMPAIGN_WAVE_COUNT, WAVES.length);
+
+  const preEndless = computeEndlessStats(35);
+  assert.equal(preEndless.reachedEndless, false);
+  assert.equal(preEndless.endlessWavesCleared, 0);
+  assert.equal(preEndless.tierLabel, null);
+
+  const explorer = computeEndlessStats(38);
+  assert.equal(explorer.reachedEndless, true);
+  assert.equal(explorer.endlessWavesCleared, 3);
+  assert.equal(explorer.tierLabel, 'Endless Explorer');
+
+  const base = createDefaultPlayerProfile('uid_endless', 'Aegis', 0, 'valley', 1000);
+  const wonCampaign = mergeSoloMatchIntoProfile(
+    base,
+    { mapId: 'crossroads', wave: 35, enemiesDefeated: 420, totalGoldEarned: 6200, isVictory: true },
+    2000,
+  );
+  assert.equal(wonCampaign.soloGames, 1);
+  assert.equal(wonCampaign.soloWins, 1);
+  assert.equal(wonCampaign.bestWave, 35);
+
+  const afterEndless = mergeEndlessExtensionIntoProfile(
+    wonCampaign,
+    { wave: 47, enemiesDefeatedDelta: 185, totalGoldEarnedDelta: 4100 },
+    3000,
+  );
+  // Game count and win count MUST NOT double-count when continuing into Endless
+  assert.equal(afterEndless.soloGames, 1);
+  assert.equal(afterEndless.soloWins, 1);
+  assert.equal(afterEndless.bestWave, 47);
+  assert.equal(afterEndless.totalKills, 605);
+  assert.equal(afterEndless.totalGoldEarned, 10300);
+
+  // Endless waves give meaningful bonus XP over Wave 35
+  const xpCampaign = computeCommanderRank(wonCampaign).xp;
+  const xpEndless = computeCommanderRank(afterEndless).xp;
+  assert.ok(xpEndless > xpCampaign + 300);
+
+  // Verify Endless achievement thresholds
+  const achs = computePlayerAchievements(afterEndless);
+  const byId = new Map(achs.map((a) => [a.id, a]));
+  assert.equal(byId.get('endless_explorer')?.unlocked, true);
+  assert.equal(byId.get('endless_veteran')?.unlocked, true);
+  assert.equal(byId.get('endless_legend')?.unlocked, false);
+  assert.equal(byId.get('endless_legend')?.progress, 12);
+  assert.equal(byId.get('first_blood')?.unlocked, true);
+  assert.equal(byId.get('vault_builder')?.unlocked, true);
+  assert.equal(byId.get('keep_defender')?.unlocked, true);
+  assert.equal(byId.get('grand_cartographer')?.unlocked, false);
+
+  const legend = computePlayerAchievements({ ...afterEndless, bestWave: 60 });
+  assert.equal(legend.find((a) => a.id === 'endless_legend')?.unlocked, true);
+});
+
 

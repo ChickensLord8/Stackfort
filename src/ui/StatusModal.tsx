@@ -1,5 +1,16 @@
+import { CAMPAIGN_WAVE_COUNT, computeEndlessStats } from '../shared/playerProfile';
 import { GamePhase, HudSnapshot } from '../types';
-import { BackArrowIcon, BrokenKeepIcon, CrownIcon, PauseIcon, PlayIcon, RestartIcon, ScrollVoteIcon } from './Icons';
+import {
+  BackArrowIcon,
+  BrokenKeepIcon,
+  CrownIcon,
+  InfinityIcon,
+  PauseIcon,
+  PlayIcon,
+  RestartIcon,
+  ScrollVoteIcon,
+  TrophyIcon,
+} from './Icons';
 
 interface StatusModalProps {
   hud: HudSnapshot;
@@ -8,6 +19,7 @@ interface StatusModalProps {
   onContinueEndless?: () => void;
   onTitle: () => void;
   onOpenSurvey: () => void;
+  onOpenAccount?: () => void;
 }
 
 function formatDuration(sec: number): string {
@@ -23,9 +35,29 @@ export function StatusModal({
   onContinueEndless,
   onTitle,
   onOpenSurvey,
+  onOpenAccount,
 }: StatusModalProps) {
   const isPause = hud.phase === GamePhase.Paused;
   const isVictory = hud.phase === GamePhase.Victory;
+  const isEndlessDefeat = !isPause && !isVictory && hud.endlessMode;
+  const endlessDepth = Math.max(0, hud.wave - CAMPAIGN_WAVE_COUNT);
+  const endlessStats = computeEndlessStats(Math.max(hud.wave, hud.bestWave));
+  const heading = isPause
+    ? 'Paused'
+    : isVictory
+      ? 'Victory'
+      : isEndlessDefeat
+        ? 'Endless Run Ended'
+        : 'Citadel Fallen';
+  const subtitle = isPause
+    ? hud.endlessMode
+      ? `Endless Wave ${hud.wave} (+${endlessDepth}) · plan your next move.`
+      : 'Plan your next move and resume when ready.'
+    : isVictory
+      ? 'Every campaign wave has been driven back — Endless awaits.'
+      : isEndlessDefeat
+        ? `Survived to Wave ${hud.wave} (+${endlessDepth} Endless).`
+        : `Reached Wave ${hud.wave} of ${hud.totalWaves}.`;
 
   return (
     <div className="safe-hud fixed inset-0 z-30 flex items-center justify-center overflow-y-auto bg-black/62 p-4">
@@ -35,27 +67,43 @@ export function StatusModal({
             <PauseIcon className="w-6 h-6 text-[#fde07a]" />
           ) : isVictory ? (
             <CrownIcon className="w-9 h-9" />
+          ) : isEndlessDefeat ? (
+            <TrophyIcon className="w-8 h-8" />
           ) : (
             <BrokenKeepIcon className="w-9 h-9" />
           )}
         </div>
 
         <h2 className="font-display text-4xl font-extrabold tracking-wide text-[#f8ecd0] leading-none">
-          {isPause ? 'Paused' : isVictory ? 'Victory' : 'Citadel Fallen'}
+          {heading}
         </h2>
-        <p className="mt-1.5 text-sm text-[#cbbfa6] text-balance">
-          {isPause
-            ? 'Plan your next move and resume when ready.'
-            : isVictory
-              ? 'Every enemy wave has been driven back from the keep.'
-              : `Reached Wave ${hud.wave} of ${hud.totalWaves}.`}
-        </p>
+        <p className="mt-1.5 text-sm text-[#cbbfa6] text-balance">{subtitle}</p>
+
+        {!isPause && (hud.isNewBestWave || isEndlessDefeat) && (
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs font-bold">
+            {hud.isNewBestWave && (
+              <span className="inline-flex items-center gap-1 rounded-md border border-[#fde047]/65 bg-[#3d2f11] px-2 py-0.5 text-[#fde68a]">
+                <CrownIcon className="h-3.5 w-3.5 shrink-0" />
+                <span>New Personal Best</span>
+              </span>
+            )}
+            {isEndlessDefeat && endlessStats.tierLabel && (
+              <span className="inline-flex items-center gap-1 rounded-md border border-[#c084fc]/60 bg-[#2d1c3d] px-2 py-0.5 text-[#e9d5ff]">
+                <InfinityIcon className="h-3.5 w-3.5 shrink-0 text-[#c084fc]" />
+                <span>{endlessStats.tierLabel}</span>
+              </span>
+            )}
+          </div>
+        )}
 
         <div className="mt-5 grid grid-cols-3 gap-2 border-y divider-brass py-3.5 tabular-nums">
           <div>
-            <div className="text-[11px] font-medium text-[#b8aa90]">Wave</div>
-            <div className="font-display text-2xl font-bold text-[#f8f0dc]">
-              {hud.endlessMode ? `${hud.wave} ∞` : `${hud.wave}/${hud.totalWaves}`}
+            <div className="text-[11px] font-medium text-[#b8aa90]">
+              {hud.endlessMode ? 'Endless' : 'Wave'}
+            </div>
+            <div className="font-display text-2xl font-bold text-[#f8f0dc] inline-flex items-center gap-1">
+              <span>{hud.endlessMode ? `Wave ${hud.wave}` : `${hud.wave}/${hud.totalWaves}`}</span>
+              {hud.endlessMode && <InfinityIcon className="h-4 w-4 text-[#c084fc]" />}
             </div>
           </div>
           <div>
@@ -64,10 +112,10 @@ export function StatusModal({
           </div>
           <div>
             <div className="text-[11px] font-medium text-[#b8aa90]">
-              {isVictory ? 'Time' : isPause ? 'Path' : 'Best'}
+              {isVictory || isEndlessDefeat ? 'Time' : isPause ? 'Path' : 'Best'}
             </div>
             <div className="font-display text-2xl font-bold text-[#f8f0dc]">
-              {isVictory
+              {isVictory || isEndlessDefeat
                 ? formatDuration(hud.elapsedTime)
                 : isPause
                   ? `${hud.pathLength} tiles`
@@ -96,7 +144,7 @@ export function StatusModal({
                 onClick={onContinueEndless}
                 className="btn-brass cursor-pointer flex min-h-[48px] items-center justify-center gap-2 rounded-lg py-2.5 font-display text-xl font-extrabold tracking-wide"
               >
-                <PlayIcon className="w-4 h-4 shrink-0" />
+                <InfinityIcon className="w-5 h-5 shrink-0 text-[#3b2404]" />
                 <span>Continue Endless</span>
               </button>
               <button
@@ -143,14 +191,27 @@ export function StatusModal({
           </div>
 
           {!isPause && (
-            <button
-              type="button"
-              onClick={onOpenSurvey}
-              className="btn-ghost mt-1 cursor-pointer flex min-h-[38px] items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-[#f2dfb0]"
-            >
-              <ScrollVoteIcon className="w-4 h-4 shrink-0" />
-              <span className="underline-offset-4 hover:underline">Vote on what we add next</span>
-            </button>
+            <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+              {onOpenAccount && (
+                <button
+                  type="button"
+                  data-status-achievements="true"
+                  onClick={onOpenAccount}
+                  className="btn-ghost cursor-pointer flex min-h-[36px] items-center justify-center gap-1.5 px-2 py-1 text-xs font-semibold text-[#fde68a]"
+                >
+                  <TrophyIcon className="w-3.5 h-3.5 shrink-0" />
+                  <span className="underline-offset-4 hover:underline">Achievements</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onOpenSurvey}
+                className="btn-ghost cursor-pointer flex min-h-[36px] items-center justify-center gap-1.5 px-2 py-1 text-xs font-semibold text-[#f2dfb0]"
+              >
+                <ScrollVoteIcon className="w-3.5 h-3.5 shrink-0" />
+                <span className="underline-offset-4 hover:underline">Vote next feature</span>
+              </button>
+            </div>
           )}
         </div>
       </div>

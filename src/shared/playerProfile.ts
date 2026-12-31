@@ -50,6 +50,34 @@ export interface MpMatchSummary {
   won: boolean;
 }
 
+export const CAMPAIGN_WAVE_COUNT = 35;
+
+export interface EndlessExtensionSummary {
+  wave: number;
+  enemiesDefeatedDelta: number;
+  totalGoldEarnedDelta: number;
+}
+
+export interface EndlessStatsInfo {
+  reachedEndless: boolean;
+  bestEndlessWave: number;
+  endlessWavesCleared: number;
+  tierLabel: string | null;
+}
+
+export type AchievementCategory = 'endless' | 'campaign' | 'combat' | 'multiplayer';
+
+export interface PlayerAchievement {
+  id: string;
+  title: string;
+  description: string;
+  category: AchievementCategory;
+  unlocked: boolean;
+  progress: number;
+  target: number;
+  accent: string;
+}
+
 export interface CommanderRankInfo {
   tierIndex: number;
   title: string;
@@ -197,6 +225,31 @@ export function mergeSoloMatchIntoProfile(
   };
 }
 
+/**
+ * Updates profile stats from Endless continuation waves WITHOUT double-counting
+ * the campaign Victory game or previously saved kills/gold.
+ */
+export function mergeEndlessExtensionIntoProfile(
+  profile: PlayerProfile,
+  summary: EndlessExtensionSummary,
+  nowMs = Date.now(),
+): PlayerProfile {
+  const safeBase = sanitizeProfileFields(profile);
+  const nextBestWave = Math.max(
+    safeBase.bestWave,
+    clampInt(summary.wave, 0, STAT_LIMITS.bestWave),
+  );
+  const killDelta = Math.max(0, Math.trunc(summary.enemiesDefeatedDelta));
+  const goldDelta = Math.max(0, Math.trunc(summary.totalGoldEarnedDelta));
+  return {
+    ...safeBase,
+    bestWave: nextBestWave,
+    totalKills: clampInt(safeBase.totalKills + killDelta, 0, STAT_LIMITS.totalKills),
+    totalGoldEarned: clampInt(safeBase.totalGoldEarned + goldDelta, 0, STAT_LIMITS.totalGoldEarned),
+    updatedAtMs: nowMs,
+  };
+}
+
 export function mergeMpMatchIntoProfile(
   profile: PlayerProfile,
   summary: MpMatchSummary,
@@ -217,11 +270,138 @@ export function mergeMpMatchIntoProfile(
   };
 }
 
+export function computeEndlessStats(bestWave: number): EndlessStatsInfo {
+  const safeBest = clampInt(bestWave, 0, STAT_LIMITS.bestWave);
+  const reachedEndless = safeBest > CAMPAIGN_WAVE_COUNT;
+  const endlessWavesCleared = reachedEndless ? safeBest - CAMPAIGN_WAVE_COUNT : 0;
+  let tierLabel: string | null = null;
+  if (safeBest >= 75) tierLabel = 'Eternal Myth';
+  else if (safeBest >= 60) tierLabel = 'Endless Legend';
+  else if (safeBest >= 45) tierLabel = 'Endless Veteran';
+  else if (reachedEndless) tierLabel = 'Endless Explorer';
+  return {
+    reachedEndless,
+    bestEndlessWave: reachedEndless ? safeBest : 0,
+    endlessWavesCleared,
+    tierLabel,
+  };
+}
+
+export function computePlayerAchievements(stats: PlayerProfileStats): PlayerAchievement[] {
+  const bestWave = clampInt(stats.bestWave, 0, STAT_LIMITS.bestWave);
+  const endlessDepth = Math.max(0, bestWave - CAMPAIGN_WAVE_COUNT);
+
+  return [
+    {
+      id: 'endless_explorer',
+      title: 'Endless Explorer',
+      description: 'Push past Wave 35 into Endless Mode',
+      category: 'endless',
+      unlocked: bestWave >= CAMPAIGN_WAVE_COUNT + 1,
+      progress: Math.min(endlessDepth, 1),
+      target: 1,
+      accent: '#38bdf8',
+    },
+    {
+      id: 'endless_veteran',
+      title: 'Endless Veteran',
+      description: 'Survive to Wave 45 (+10 Endless)',
+      category: 'endless',
+      unlocked: bestWave >= CAMPAIGN_WAVE_COUNT + 10,
+      progress: Math.min(endlessDepth, 10),
+      target: 10,
+      accent: '#c084fc',
+    },
+    {
+      id: 'endless_legend',
+      title: 'Endless Legend',
+      description: 'Survive to Wave 60 (+25 Endless)',
+      category: 'endless',
+      unlocked: bestWave >= CAMPAIGN_WAVE_COUNT + 25,
+      progress: Math.min(endlessDepth, 25),
+      target: 25,
+      accent: '#fde047',
+    },
+    {
+      id: 'keep_defender',
+      title: 'Keep Defender',
+      description: 'Complete your first Solo victory',
+      category: 'campaign',
+      unlocked: stats.soloWins >= 1,
+      progress: Math.min(stats.soloWins, 1),
+      target: 1,
+      accent: '#4ade80',
+    },
+    {
+      id: 'siegebreaker',
+      title: 'Siegebreaker',
+      description: 'Earn 3 Solo campaign victories',
+      category: 'campaign',
+      unlocked: stats.soloWins >= 3,
+      progress: Math.min(stats.soloWins, 3),
+      target: 3,
+      accent: '#34d399',
+    },
+    {
+      id: 'grand_cartographer',
+      title: 'Grand Cartographer',
+      description: 'Conquer all 5 arena maps',
+      category: 'campaign',
+      unlocked: stats.mapCleared.length >= PLAYER_MAP_IDS.length,
+      progress: Math.min(stats.mapCleared.length, PLAYER_MAP_IDS.length),
+      target: PLAYER_MAP_IDS.length,
+      accent: '#f59e0b',
+    },
+    {
+      id: 'first_blood',
+      title: 'Iron Bastion',
+      description: 'Defeat 250 invading enemies',
+      category: 'combat',
+      unlocked: stats.totalKills >= 250,
+      progress: Math.min(stats.totalKills, 250),
+      target: 250,
+      accent: '#fb7185',
+    },
+    {
+      id: 'vault_builder',
+      title: 'Royal Treasurer',
+      description: 'Earn 10,000 cumulative gold',
+      category: 'combat',
+      unlocked: stats.totalGoldEarned >= 10_000,
+      progress: Math.min(stats.totalGoldEarned, 10_000),
+      target: 10_000,
+      accent: '#facc15',
+    },
+    {
+      id: 'rival_challenger',
+      title: 'Rival Challenger',
+      description: 'Finish a 1v1 Multiplayer match',
+      category: 'multiplayer',
+      unlocked: stats.mpMatches >= 1,
+      progress: Math.min(stats.mpMatches, 1),
+      target: 1,
+      accent: '#60a5fa',
+    },
+    {
+      id: 'arena_champion',
+      title: 'Arena Champion',
+      description: 'Win 3 live 1v1 Multiplayer duels',
+      category: 'multiplayer',
+      unlocked: stats.mpWins >= 3,
+      progress: Math.min(stats.mpWins, 3),
+      target: 3,
+      accent: '#818cf8',
+    },
+  ];
+}
+
 export function computeCommanderRank(stats: PlayerProfileStats): CommanderRankInfo {
+  const endlessDepth = Math.max(0, stats.bestWave - CAMPAIGN_WAVE_COUNT);
   const xp = Math.max(
     0,
     Math.trunc(
       stats.bestWave * 18 +
+        endlessDepth * 22 +
         stats.soloWins * 140 +
         stats.soloGames * 25 +
         stats.mpWins * 110 +

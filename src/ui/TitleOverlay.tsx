@@ -1,4 +1,5 @@
 import { ARENA_MAP_ORDER, ARENA_MAPS, MapId } from '../shared/mpRules';
+import { computeEndlessStats } from '../shared/playerProfile';
 import {
   AccountCrestIcon,
   CrownIcon,
@@ -184,12 +185,18 @@ export function TitleOverlay({
           {ARENA_MAPS[mapId].tagline}
         </p>
 
-        {bestWave > 0 && (
-          <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[#f7e2a8] hud-stroke tabular-nums">
-            <CrownIcon className="h-3.5 w-3.5 shrink-0" />
-            <span>Personal best · Wave {bestWave}</span>
-          </div>
-        )}
+        {bestWave > 0 && (() => {
+          const endless = computeEndlessStats(bestWave);
+          return (
+            <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[#f7e2a8] hud-stroke tabular-nums">
+              <CrownIcon className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                Personal best · Wave {bestWave}
+                {endless.reachedEndless ? ` (Endless +${endless.endlessWavesCleared})` : ''}
+              </span>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Clean unboxed bottom legend over dark scrim */}

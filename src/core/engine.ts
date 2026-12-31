@@ -89,6 +89,8 @@ export class GameEngine {
   private activeWaveModifier: WaveModifier = 'standard';
   private enemiesDefeated = 0;
   private bestWave = 0;
+  private runStartBestWave = 0;
+  private wavesCleared = 0;
   private isVictory = false;
   private barrageCooldown = 0;
   private barrageAiming = false;
@@ -180,6 +182,9 @@ export class GameEngine {
     const clean = Math.max(0, Math.trunc(wave));
     if (clean > this.bestWave) {
       this.bestWave = clean;
+      if (this.phase === GamePhase.Title) {
+        this.runStartBestWave = clean;
+      }
       saveBestWave(clean);
       this.hudDirty = true;
       this.pushHudSnapshot(true);
@@ -457,6 +462,8 @@ export class GameEngine {
     this.barrageAiming = false;
     this.elapsedTime = 0;
     this.enemiesDefeated = 0;
+    this.wavesCleared = 0;
+    this.runStartBestWave = this.bestWave;
     this.isVictory = false;
     this.speed = 1;
     this.towers = [];
@@ -1381,20 +1388,29 @@ export class GameEngine {
     const def = getWaveDefinition(this.wave, this.endlessMode);
     const bp = cellToWorld(this.map.base.col, this.map.base.row);
     const flawlessBonus = this.waveLivesLost === 0 ? 10 + this.wave * 2 : 0;
-    const totalBonus = (def?.clearBonus ?? 0) + flawlessBonus;
+    this.wavesCleared = Math.max(this.wavesCleared, this.wave);
+    const endlessDepth = this.endlessMode ? Math.max(0, this.wave - WAVES.length) : 0;
+    const isMilestoneWave = this.endlessMode && endlessDepth > 0 && endlessDepth % 5 === 0;
+    const milestoneBonus = isMilestoneWave ? 50 + endlessDepth * 5 : 0;
+    const totalBonus = (def?.clearBonus ?? 0) + flawlessBonus + milestoneBonus;
     if (totalBonus > 0) {
       this.gold += totalBonus;
       this.totalGoldEarned += totalBonus;
       this.particles.spawnPopup(
         bp.x,
         bp.y - 24,
-        flawlessBonus > 0 ? `Flawless! +${totalBonus}g` : `Wave Clear +${totalBonus}g`,
-        flawlessBonus > 0 ? '#fde047' : '#4ade80',
-        1.22,
+        isMilestoneWave
+          ? `Endless +${endlessDepth}! +${totalBonus}g`
+          : flawlessBonus > 0
+            ? `Flawless! +${totalBonus}g`
+            : `Wave Clear +${totalBonus}g`,
+        isMilestoneWave ? '#c084fc' : flawlessBonus > 0 ? '#fde047' : '#4ade80',
+        isMilestoneWave ? 1.32 : 1.22,
       );
     }
 
-    if (this.wave > this.bestWave) {
+    const brokePersonalBest = this.wave > this.bestWave;
+    if (brokePersonalBest) {
       this.bestWave = this.wave;
       saveBestWave(this.bestWave);
     }
@@ -1405,13 +1421,28 @@ export class GameEngine {
     }
 
     this.betweenWaveTimer = BETWEEN_WAVE_DURATION;
-    this.showToast(
-      flawlessBonus > 0
-        ? `Flawless Wave ${this.wave}! +${totalBonus}g`
-        : `Wave ${this.wave} cleared! +${totalBonus}g`,
-      'good',
-      2.6,
-    );
+    if (isMilestoneWave) {
+      this.sound.playVictory();
+      this.showToast(
+        `Endless Milestone! Wave ${this.wave} (+${endlessDepth}) · +${totalBonus}g`,
+        'good',
+        3.4,
+      );
+    } else if (brokePersonalBest && this.endlessMode) {
+      this.showToast(
+        `New Record! Endless Wave ${this.wave} (+${endlessDepth}) · +${totalBonus}g`,
+        'good',
+        3.0,
+      );
+    } else {
+      this.showToast(
+        flawlessBonus > 0
+          ? `Flawless Wave ${this.wave}! +${totalBonus}g`
+          : `Wave ${this.wave} cleared! +${totalBonus}g`,
+        'good',
+        2.6,
+      );
+    }
     this.hudDirty = true;
     this.pushHudSnapshot(true);
   }
@@ -1523,6 +1554,9 @@ export class GameEngine {
       totalGoldEarned: Math.round(this.totalGoldEarned),
       elapsedTime: this.elapsedTime,
       bestWave: this.bestWave,
+      isNewBestWave: this.wave > this.runStartBestWave && this.wave > 0,
+      endlessWavesCleared: Math.max(0, this.wavesCleared - WAVES.length),
+      wavesCleared: this.wavesCleared,
       isVictory: this.isVictory,
       toast: this.toast,
       toastTone: this.toastTone,

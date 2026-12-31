@@ -100,7 +100,7 @@
         },
         "preferredMapId": {
           "type": "string",
-          "enum": ["valley", "twin_pillars", "canyon"],
+          "enum": ["valley", "twin_pillars", "canyon", "fortress_pass", "crossroads"],
           "description": "Default arena map selected when returning to Stackfort."
         },
         "bestWave": {
@@ -133,8 +133,8 @@
         },
         "mapCleared": {
           "type": "array",
-          "description": "Arena maps conquered in Solo (0..3 items from fixed allowlist).",
-          "enum": ["valley", "twin_pillars", "canyon"]
+          "description": "Arena maps conquered in Solo (0..5 items from fixed allowlist).",
+          "enum": ["valley", "twin_pillars", "canyon", "fortress_pass", "crossroads"]
         },
         "createdAt": {
           "type": "string",

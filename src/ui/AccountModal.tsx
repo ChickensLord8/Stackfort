@@ -9,6 +9,8 @@ import {
 import { ARENA_MAP_ORDER, ARENA_MAPS, MapId } from '../shared/mpRules';
 import {
   computeCommanderRank,
+  computeEndlessStats,
+  computePlayerAchievements,
   PROFILE_NAME_MAX_LEN,
   sanitizeProfileName,
   type PlayerProfile,
@@ -20,7 +22,9 @@ import {
   CloudCheckIcon,
   CrownIcon,
   GoogleMarkIcon,
+  InfinityIcon,
   TrashIcon,
+  TrophyIcon,
 } from './Icons';
 
 interface AccountModalProps {
@@ -111,6 +115,18 @@ export function AccountModal({
   const rank = useMemo(
     () => (profile ? computeCommanderRank(profile) : null),
     [profile],
+  );
+  const endlessStats = useMemo(
+    () => (profile ? computeEndlessStats(profile.bestWave) : null),
+    [profile],
+  );
+  const achievements = useMemo(
+    () => (profile ? computePlayerAchievements(profile) : []),
+    [profile],
+  );
+  const unlockedCount = useMemo(
+    () => achievements.filter((a) => a.unlocked).length,
+    [achievements],
   );
 
   if (!open) return null;
@@ -255,9 +271,9 @@ export function AccountModal({
                   </p>
                 </div>
                 <div>
-                  <div className="font-display text-base font-bold text-[#f8ecd0]">Ranks &amp; Badges</div>
+                  <div className="font-display text-base font-bold text-[#f8ecd0]">Achievements</div>
                   <p className="mt-0.5 text-xs leading-relaxed text-[#b8aa90]">
-                    Level up and unlock crowns for all 3 arenas.
+                    Earn Endless badges and crowns for all 5 arenas.
                   </p>
                 </div>
                 <div>
@@ -382,7 +398,7 @@ export function AccountModal({
 
                 <div className="mt-3.5">
                   <div className="mb-1.5 text-xs font-bold text-[#e6d7b8]">Favorite Arena Map</div>
-                  <div className="segmented-track grid grid-cols-3 gap-0.5">
+                  <div className="segmented-track flex flex-wrap items-center gap-0.5 sm:grid sm:grid-cols-5">
                     {ARENA_MAP_ORDER.map((id) => {
                       const active = mapInput === id;
                       return (
@@ -391,7 +407,7 @@ export function AccountModal({
                           type="button"
                           aria-pressed={active}
                           onClick={() => setMapInput(id)}
-                          className={`segmented-tab cursor-pointer min-h-[34px] px-2 py-1 text-xs font-bold whitespace-nowrap ${
+                          className={`segmented-tab cursor-pointer flex-1 min-w-[78px] sm:min-w-0 min-h-[34px] px-1.5 py-1 text-xs font-bold whitespace-nowrap ${
                             active ? 'segmented-tab-active' : ''
                           }`}
                         >
@@ -409,6 +425,17 @@ export function AccountModal({
                   <div className="text-[11px] font-medium text-[#b8aa90]">Best Wave</div>
                   <div className="font-display text-2xl font-extrabold leading-tight text-[#fde07a]">
                     {profile.bestWave > 0 ? profile.bestWave : '—'}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] font-medium text-[#b8aa90] flex items-center gap-1">
+                    <InfinityIcon className="h-3 w-3 text-[#c084fc]" />
+                    <span>Endless Best</span>
+                  </div>
+                  <div className="font-display text-2xl font-extrabold leading-tight text-[#e9d5ff]">
+                    {endlessStats?.reachedEndless
+                      ? `+${endlessStats.endlessWavesCleared}`
+                      : '—'}
                   </div>
                 </div>
                 <div>
@@ -435,37 +462,105 @@ export function AccountModal({
                     {formatCompactGold(profile.totalGoldEarned)}
                   </div>
                 </div>
-                <div>
-                  <div className="text-[11px] font-medium text-[#b8aa90]">Forts Cleared</div>
-                  <div className="font-display text-2xl font-extrabold leading-tight text-[#86efac]">
-                    {profile.mapCleared.length}/{ARENA_MAP_ORDER.length}
+              </div>
+
+              {/* Achievements Showcase (including Endless milestones!) */}
+              <div>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-1.5 font-display text-lg font-bold tracking-wide text-[#f8ecd0]">
+                    <TrophyIcon className="h-4 w-4 shrink-0" />
+                    <span>Achievements</span>
                   </div>
+                  <span className="text-xs font-bold tabular-nums text-[#fde68a]">
+                    {unlockedCount}/{achievements.length} unlocked
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {achievements.map((ach) => {
+                    const pct = Math.min(100, Math.round((ach.progress / Math.max(1, ach.target)) * 100));
+                    return (
+                      <div
+                        key={ach.id}
+                        className={`rounded-xl border px-3 py-2.5 transition-colors ${
+                          ach.unlocked
+                            ? 'bg-[#2a2112]'
+                            : 'border-[#6b583d]/30 bg-[#15110c] opacity-75'
+                        }`}
+                        style={{
+                          borderColor: ach.unlocked ? `${ach.accent}88` : undefined,
+                        }}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div
+                              className="font-display text-base font-bold leading-tight truncate"
+                              style={{ color: ach.unlocked ? ach.accent : '#dfd2b6' }}
+                            >
+                              {ach.title}
+                            </div>
+                            <p className="mt-0.5 text-[11px] leading-snug text-[#b8aa90]">
+                              {ach.description}
+                            </p>
+                          </div>
+                          {ach.unlocked ? (
+                            <span
+                              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[#1a1309]"
+                              style={{ backgroundColor: ach.accent }}
+                              aria-label="Unlocked"
+                            >
+                              <CheckReadyIcon className="h-3 w-3 text-[#1a1309]" />
+                            </span>
+                          ) : (
+                            <span className="shrink-0 text-[10px] font-bold tabular-nums text-[#9c8f78]">
+                              {ach.progress.toLocaleString()}/{ach.target.toLocaleString()}
+                            </span>
+                          )}
+                        </div>
+                        {!ach.unlocked && (
+                          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#0d0a07]">
+                            <div
+                              className="h-full rounded-full transition-all duration-300"
+                              style={{
+                                width: `${pct}%`,
+                                backgroundColor: ach.accent,
+                              }}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Arena Victory Badges */}
+              {/* Arena Victory Badges (Balanced 5-map grid) */}
               <div>
-                <div className="mb-1.5 font-display text-lg font-bold tracking-wide text-[#f8ecd0]">
-                  Conquered Arenas
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <div className="font-display text-lg font-bold tracking-wide text-[#f8ecd0]">
+                    Conquered Arenas
+                  </div>
+                  <span className="text-xs font-bold tabular-nums text-[#86efac]">
+                    {profile.mapCleared.length}/{ARENA_MAP_ORDER.length}
+                  </span>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                   {ARENA_MAP_ORDER.map((id) => {
                     const cleared = profile.mapCleared.includes(id);
                     return (
                       <div
                         key={id}
-                        className={`flex flex-col items-center rounded-xl border px-2 py-2.5 text-center transition-colors ${
+                        className={`flex flex-col items-center rounded-xl border px-1.5 py-2.5 text-center transition-colors ${
                           cleared
                             ? 'border-[#fde047]/65 bg-[#3b2d12]'
                             : 'border-[#6b583d]/35 bg-[#16120d] opacity-60'
                         }`}
                       >
-                        <CrownIcon className={`h-6 w-6 ${cleared ? '' : 'grayscale opacity-50'}`} />
-                        <div className="mt-1 text-xs font-bold leading-tight text-[#f8ecd0]">
+                        <CrownIcon className={`h-5 w-5 ${cleared ? '' : 'grayscale opacity-50'}`} />
+                        <div className="mt-1 text-[11px] font-bold leading-tight text-[#f8ecd0]">
                           {ARENA_MAPS[id].shortName}
                         </div>
                         <div className="mt-0.5 text-[10px] font-semibold text-[#cbbfa6]">
-                          {cleared ? 'Conquered' : 'Unclaimed'}
+                          {cleared ? 'Won' : 'Open'}
                         </div>
                       </div>
                     );

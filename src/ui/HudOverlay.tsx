@@ -1,4 +1,5 @@
 import { TOWER_DEFS, TOWER_ORDER } from '../entities/towers';
+import { CAMPAIGN_WAVE_COUNT } from '../shared/playerProfile';
 import { HudSnapshot, TargetingMode, TowerType } from '../types';
 import { getActLabel, getWaveModifierLabel } from '../world/waves';
 import {
@@ -111,7 +112,9 @@ export function HudOverlay({
                 {hud.endlessMode ? 'Endless' : 'Wave'}
               </span>
               <span className="font-display text-xl font-bold tabular-nums leading-none text-[#f8f0dc]">
-                {hud.endlessMode ? `${hud.wave} ∞` : `${hud.wave}/${hud.totalWaves}`}
+                {hud.endlessMode
+                  ? `${hud.wave} (+${Math.max(0, hud.wave - CAMPAIGN_WAVE_COUNT)})`
+                  : `${hud.wave}/${hud.totalWaves}`}
               </span>
             </div>
           </div>
@@ -264,7 +267,9 @@ export function HudOverlay({
             <span className="font-bold">
               {hud.nextWaveIsBoss
                 ? `Boss · Wave ${hud.wave + 1}`
-                : `${getActLabel(hud.wave + 1)} · Wave ${hud.wave + 1}`}
+                : hud.endlessMode
+                  ? `Endless +${Math.max(1, hud.wave + 1 - CAMPAIGN_WAVE_COUNT)} · Wave ${hud.wave + 1}`
+                  : `${getActLabel(hud.wave + 1)} · Wave ${hud.wave + 1}`}
             </span>
             {modifierLabel && (
               <>

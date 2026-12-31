@@ -980,3 +980,55 @@ export function CloudCheckIcon({ className = 'w-4 h-4' }: { className?: string }
     </svg>
   );
 }
+
+export function TrophyIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="sf-trophy-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#fff0a6" />
+          <stop offset="55%" stopColor="#e8b23c" />
+          <stop offset="100%" stopColor="#9a6412" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M7 5H4.2a1 1 0 0 0-1 1.1c.2 2.9 1.6 4.7 4 5.2M17 5h2.8a1 1 0 0 1 1 1.1c-.2 2.9-1.6 4.7-4 5.2"
+        stroke="#d99f2c"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M6.5 3.8h11v6.2a5.5 5.5 0 0 1-11 0V3.8z"
+        fill="url(#sf-trophy-grad)"
+        stroke="#2a1b05"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <rect x="10.4" y="15.2" width="3.2" height="3.2" fill="#c68e23" stroke="#2a1b05" strokeWidth="1.2" />
+      <rect x="7.5" y="18.2" width="9" height="2.8" rx="1" fill="#7c5617" stroke="#2a1b05" strokeWidth="1.3" />
+    </svg>
+  );
+}
+
+export function InfinityIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden="true">
+      <path
+        d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z"
+        stroke="#23180c"
+        strokeWidth="4.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z"
+        stroke="currentColor"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+

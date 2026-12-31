@@ -283,6 +283,9 @@ export interface HudSnapshot {
   totalGoldEarned: number;
   elapsedTime: number;
   bestWave: number;
+  isNewBestWave: boolean;
+  endlessWavesCleared: number;
+  wavesCleared: number;
   isVictory: boolean;
   toast: string | null;
   toastTone: 'info' | 'warn' | 'good';

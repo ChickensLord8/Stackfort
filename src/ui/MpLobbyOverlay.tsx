@@ -217,7 +217,7 @@ export function MpLobbyOverlay({
 
           <div className="mt-3.5">
             <div className="text-xs font-semibold text-[#dfd2b6]">Arena Map</div>
-            <div className="segmented-track mt-1.5 grid grid-cols-3 gap-0.5">
+            <div className="segmented-track mt-1.5 flex flex-wrap items-center gap-0.5 sm:grid sm:grid-cols-5">
               {ARENA_MAP_ORDER.map((id) => {
                 const def = ARENA_MAPS[id];
                 const active = selectedMap === id;
@@ -228,7 +228,7 @@ export function MpLobbyOverlay({
                     data-mp-map={id}
                     aria-pressed={active}
                     onClick={() => setSelectedMap(id)}
-                    className={`segmented-tab cursor-pointer min-h-[36px] px-2 py-1.5 text-xs font-bold whitespace-nowrap ${
+                    className={`segmented-tab cursor-pointer flex-1 min-w-[78px] sm:min-w-0 min-h-[36px] px-1.5 py-1.5 text-xs font-bold whitespace-nowrap ${
                       active ? 'segmented-tab-active' : ''
                     }`}
                   >
@@ -458,7 +458,7 @@ export function MpLobbyOverlay({
             <span className="text-xs font-semibold text-[#e6d7b8]">
               Arena · <span className="text-[#fde07a]">{ARENA_MAPS[mp.room.mapId]?.name ?? mp.room.mapId}</span>
             </span>
-            <div className="segmented-track inline-flex items-center gap-0.5">
+            <div className="segmented-track inline-flex max-w-full flex-wrap items-center gap-0.5">
               {ARENA_MAP_ORDER.map((id) => {
                 const active = mp.room?.mapId === id;
                 const locked = mp.room?.phase !== 'lobby' || mp.role === 'spectator';

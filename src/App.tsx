@@ -12,6 +12,7 @@ import { GameRenderer } from './rendering/renderer';
 import { GameMode } from './shared/mpRules';
 import {
   computeCommanderRank,
+  mergeEndlessExtensionIntoProfile,
   mergeMpMatchIntoProfile,
   mergeSoloMatchIntoProfile,
   type PlayerProfile,
@@ -80,7 +81,19 @@ export default function App() {
   hudRef.current = hud;
   const playerProfileRef = useRef<PlayerProfile | null>(null);
   playerProfileRef.current = playerProfile;
-  const soloRunSavedRef = useRef(false);
+  const soloSaveRef = useRef<{
+    baseSaved: boolean;
+    endlessFinalSaved: boolean;
+    savedKills: number;
+    savedGold: number;
+    lastSyncedWave: number;
+  }>({
+    baseSaved: false,
+    endlessFinalSaved: false,
+    savedKills: 0,
+    savedGold: 0,
+    lastSyncedWave: 0,
+  });
   const savedMpMatchKeyRef = useRef<string | null>(null);
   const appliedMapForUidRef = useRef<string | null>(null);
 
@@ -180,27 +193,26 @@ export default function App() {
     };
   }, []);
 
-  // Auto-save completed Solo run once per match
+  // Auto-save Solo campaign runs AND Endless wave extensions cleanly (zero double-counting!)
   useEffect(() => {
     if (mode !== 'solo') return;
-    if (hud.phase === GamePhase.Playing || hud.phase === GamePhase.Title) {
-      soloRunSavedRef.current = false;
+
+    // Reset tracker only when truly starting a fresh run or returning to Title
+    if (hud.phase === GamePhase.Title || (hud.phase === GamePhase.Playing && hud.wave === 0 && !hud.endlessMode)) {
+      soloSaveRef.current = {
+        baseSaved: false,
+        endlessFinalSaved: false,
+        savedKills: 0,
+        savedGold: 0,
+        lastSyncedWave: 0,
+      };
       return;
     }
-    if (
-      (hud.phase === GamePhase.Victory || hud.phase === GamePhase.GameOver) &&
-      !soloRunSavedRef.current &&
-      authUser &&
-      playerProfileRef.current
-    ) {
-      soloRunSavedRef.current = true;
-      const next = mergeSoloMatchIntoProfile(playerProfileRef.current, {
-        mapId: hud.mapId,
-        wave: hud.wave,
-        enemiesDefeated: hud.enemiesDefeated,
-        totalGoldEarned: hud.totalGoldEarned,
-        isVictory: hud.isVictory,
-      });
+
+    if (!authUser || !playerProfileRef.current) return;
+
+    const persistProfile = (next: PlayerProfile) => {
+      playerProfileRef.current = next;
       setPlayerProfile(next);
       saveBestWave(next.bestWave);
       soloEngineRef.current?.syncBestWave(next.bestWave);
@@ -208,12 +220,85 @@ export default function App() {
       void savePlayerProfileProgress(authUser.uid, next)
         .then(() => setSyncStatus('saved'))
         .catch(() => setSyncStatus('error'));
+    };
+
+    // 1. Live-sync new Endless wave records immediately after clearing each record wave
+    if (
+      hud.phase === GamePhase.Playing &&
+      hud.endlessMode &&
+      hud.wavesCleared > playerProfileRef.current.bestWave &&
+      hud.wavesCleared > soloSaveRef.current.lastSyncedWave
+    ) {
+      const killDelta = Math.max(0, hud.enemiesDefeated - soloSaveRef.current.savedKills);
+      const goldDelta = Math.max(0, hud.totalGoldEarned - soloSaveRef.current.savedGold);
+      soloSaveRef.current.savedKills = Math.max(soloSaveRef.current.savedKills, hud.enemiesDefeated);
+      soloSaveRef.current.savedGold = Math.max(soloSaveRef.current.savedGold, hud.totalGoldEarned);
+      soloSaveRef.current.lastSyncedWave = hud.wavesCleared;
+
+      const next = mergeEndlessExtensionIntoProfile(playerProfileRef.current, {
+        wave: hud.wavesCleared,
+        enemiesDefeatedDelta: killDelta,
+        totalGoldEarnedDelta: goldDelta,
+      });
+      persistProfile(next);
+      return;
+    }
+
+    // 2. Campaign Victory (saved once; unlocks Continue Endless cleanly)
+    if (hud.phase === GamePhase.Victory && !soloSaveRef.current.baseSaved) {
+      soloSaveRef.current = {
+        baseSaved: true,
+        endlessFinalSaved: false,
+        savedKills: hud.enemiesDefeated,
+        savedGold: hud.totalGoldEarned,
+        lastSyncedWave: hud.wave,
+      };
+      const next = mergeSoloMatchIntoProfile(playerProfileRef.current, {
+        mapId: hud.mapId,
+        wave: hud.wave,
+        enemiesDefeated: hud.enemiesDefeated,
+        totalGoldEarned: hud.totalGoldEarned,
+        isVictory: true,
+      });
+      persistProfile(next);
+      return;
+    }
+
+    // 3. Defeat: either normal campaign loss OR Endless continuation finale (delta-only!)
+    if (hud.phase === GamePhase.GameOver) {
+      if (hud.endlessMode && soloSaveRef.current.baseSaved) {
+        if (soloSaveRef.current.endlessFinalSaved) return;
+        soloSaveRef.current.endlessFinalSaved = true;
+        const killDelta = Math.max(0, hud.enemiesDefeated - soloSaveRef.current.savedKills);
+        const goldDelta = Math.max(0, hud.totalGoldEarned - soloSaveRef.current.savedGold);
+        const next = mergeEndlessExtensionIntoProfile(playerProfileRef.current, {
+          wave: Math.max(hud.wavesCleared, hud.wave),
+          enemiesDefeatedDelta: killDelta,
+          totalGoldEarnedDelta: goldDelta,
+        });
+        persistProfile(next);
+      } else if (!soloSaveRef.current.baseSaved) {
+        soloSaveRef.current.baseSaved = true;
+        soloSaveRef.current.savedKills = hud.enemiesDefeated;
+        soloSaveRef.current.savedGold = hud.totalGoldEarned;
+        soloSaveRef.current.lastSyncedWave = hud.wave;
+        const next = mergeSoloMatchIntoProfile(playerProfileRef.current, {
+          mapId: hud.mapId,
+          wave: hud.wave,
+          enemiesDefeated: hud.enemiesDefeated,
+          totalGoldEarned: hud.totalGoldEarned,
+          isVictory: false,
+        });
+        persistProfile(next);
+      }
     }
   }, [
     mode,
     hud.phase,
+    hud.endlessMode,
     hud.mapId,
     hud.wave,
+    hud.wavesCleared,
     hud.enemiesDefeated,
     hud.totalGoldEarned,
     hud.isVictory,
@@ -318,6 +403,7 @@ export default function App() {
             onContinueEndless={() => soloEngineRef.current?.continueEndless()}
             onTitle={() => soloEngineRef.current?.returnToTitle()}
             onOpenSurvey={() => openSurvey('solo')}
+            onOpenAccount={() => setAccountOpen(true)}
           />
         )}
 
