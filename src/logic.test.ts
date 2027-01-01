@@ -1,11 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { detectNewUnlockedIds } from './core/accountPrefs';
 import {
   CAMPAIGN_WAVE_COUNT,
   computeCommanderRank,
   computeEndlessStats,
   computePlayerAchievements,
+  computeWinRatePct,
   createDefaultPlayerProfile,
+  formatShareableProfileCard,
+  getNextClosestAchievement,
+  getUnlockedCommanderTitles,
   mergeEndlessExtensionIntoProfile,
   mergeLocalBestWaveIntoProfile,
   mergeMpMatchIntoProfile,
@@ -681,5 +686,73 @@ test('endless mode delta-merges without double counting and unlocks endless achi
   const legend = computePlayerAchievements({ ...afterEndless, bestWave: 60 });
   assert.equal(legend.find((a) => a.id === 'endless_legend')?.unlocked, true);
 });
+
+test('20 balanced achievements, unique IDs/titles, account UX helpers, and unlock detection', () => {
+  const base = createDefaultPlayerProfile('uid_ux', 'Valen', 40, 'canyon', 1000);
+  const achs = computePlayerAchievements(base);
+  assert.equal(achs.length, 20);
+
+  // Unique IDs and titles, 5 per category
+  assert.equal(new Set(achs.map((a) => a.id)).size, 20);
+  assert.equal(new Set(achs.map((a) => a.title)).size, 20);
+  for (const cat of ['campaign', 'endless', 'combat', 'multiplayer'] as const) {
+    assert.equal(achs.filter((a) => a.category === cat).length, 5);
+  }
+
+  // Win rate helper
+  assert.equal(computeWinRatePct(0, 0), null);
+  assert.equal(computeWinRatePct(3, 4), 75);
+  assert.equal(computeWinRatePct(10, 10), 100);
+
+  // Next closest goal & titles
+  const progressed = {
+    ...base,
+    bestWave: 44, // 9/10 toward Endless Veteran (90%)
+    soloGames: 2,
+    soloWins: 1,
+    totalKills: 90,
+    totalGoldEarned: 4500,
+    mpMatches: 1,
+    mpWins: 1,
+    mapCleared: ['canyon' as const],
+  };
+  const nextGoal = getNextClosestAchievement(computePlayerAchievements(progressed));
+  assert.equal(nextGoal?.id, 'endless_veteran');
+
+  const titles = getUnlockedCommanderTitles(progressed);
+  assert.ok(titles.includes('Endless Explorer'));
+  assert.ok(titles.includes('First Triumph'));
+  assert.ok(titles.includes(computeCommanderRank(progressed).title));
+
+  // Shareable zero-PII profile card
+  const card = formatShareableProfileCard(progressed, 'Endless Explorer');
+  assert.ok(card.includes('Valen'));
+  assert.ok(card.includes('Endless Explorer'));
+  assert.ok(card.includes('Wave 44 (Endless +9)'));
+  assert.ok(card.includes('1/5'));
+
+  // Silent initial seed followed by single live unlock detection
+  const seedResult = detectNewUnlockedIds(
+    {
+      emblemId: 'crest',
+      equippedTitle: null,
+      seenAchievementIds: null,
+      defaultAutoWave: false,
+      defaultMuted: false,
+    },
+    ['first_watch', 'endless_explorer'],
+  );
+  assert.equal(seedResult.newIds.length, 0);
+  assert.equal(seedResult.changed, true);
+
+  const unlockResult = detectNewUnlockedIds(seedResult.nextPrefs, [
+    'first_watch',
+    'endless_explorer',
+    'endless_veteran',
+  ]);
+  assert.deepEqual(unlockResult.newIds, ['endless_veteran']);
+  assert.equal(unlockResult.changed, true);
+});
+
 
 

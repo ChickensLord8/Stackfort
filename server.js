@@ -82,6 +82,62 @@ var ENEMY_DEFS = {
     healRatio: 0.085,
     healInterval: 2.4
   },
+  ["splitter" /* Splitter */]: {
+    type: "splitter" /* Splitter */,
+    name: "Broodmother",
+    maxHp: 145,
+    armor: 2,
+    speed: 1.12,
+    reward: 19,
+    livesCost: 2,
+    radius: 14,
+    slowResist: 0.15,
+    accentColor: "#a855f7",
+    splitType: "swarmer" /* Swarmer */,
+    splitCount: 2
+  },
+  ["wraith" /* Wraith */]: {
+    type: "wraith" /* Wraith */,
+    name: "Phantom",
+    maxHp: 96,
+    armor: 0,
+    speed: 2.45,
+    reward: 21,
+    livesCost: 2,
+    radius: 12,
+    slowResist: 0.65,
+    accentColor: "#38bdf8",
+    phaseBlink: true
+  },
+  ["bulwark" /* Bulwark */]: {
+    type: "bulwark" /* Bulwark */,
+    name: "Shieldbearer",
+    maxHp: 135,
+    armor: 6,
+    speed: 1.05,
+    reward: 25,
+    livesCost: 2,
+    radius: 15,
+    slowResist: 0.28,
+    accentColor: "#06b6d4",
+    shieldRatio: 0.55,
+    shieldRegenDelay: 3.2
+  },
+  ["warlord" /* Warlord */]: {
+    type: "warlord" /* Warlord */,
+    name: "Warlord",
+    maxHp: 280,
+    armor: 7,
+    speed: 1.14,
+    reward: 36,
+    livesCost: 3,
+    radius: 16,
+    slowResist: 0.36,
+    accentColor: "#dc2626",
+    warhornRadius: 2.5,
+    warhornInterval: 5.5,
+    warhornDuration: 2.6
+  },
   ["tank" /* Tank */]: {
     type: "tank" /* Tank */,
     name: "Iron Tank",
@@ -119,6 +175,7 @@ var ENEMY_DEFS = {
     accentColor: "#ea580c"
   }
 };
+var WARLORD_HASTE_MULTIPLIER = 1.35;
 function createEmptyEnemyCounts() {
   return {
     ["swarmer" /* Swarmer */]: 0,
@@ -126,6 +183,10 @@ function createEmptyEnemyCounts() {
     ["sprinter" /* Sprinter */]: 0,
     ["brute" /* Brute */]: 0,
     ["shaman" /* Shaman */]: 0,
+    ["splitter" /* Splitter */]: 0,
+    ["wraith" /* Wraith */]: 0,
+    ["bulwark" /* Bulwark */]: 0,
+    ["warlord" /* Warlord */]: 0,
     ["tank" /* Tank */]: 0,
     ["boss" /* Boss */]: 0,
     ["titan" /* Titan */]: 0
@@ -146,8 +207,10 @@ function applySlowDebuff(enemy, slowFactor, duration) {
   }
 }
 function getEffectiveEnemySpeed(enemy) {
-  const multiplier = enemy.slowTimer > 0 ? 1 - enemy.slowFactor : 1;
-  return enemy.baseSpeed * Math.max(0.28, multiplier);
+  const slowMul = enemy.slowTimer > 0 ? 1 - enemy.slowFactor : 1;
+  const hasteMul = enemy.hasteTimer && enemy.hasteTimer > 0 ? WARLORD_HASTE_MULTIPLIER : 1;
+  const phaseMul = enemy.phaseTimer && enemy.phaseTimer > 0 ? 1.55 : 1;
+  return enemy.baseSpeed * Math.max(0.28, slowMul) * hasteMul * phaseMul;
 }
 
 // src/entities/towers.ts
@@ -235,7 +298,7 @@ var TOWER_DEFS = {
   ["frost" /* Frost */]: {
     type: "frost" /* Frost */,
     name: "Frost",
-    role: "Slow + chill splash",
+    role: "Slow + Shatter combo",
     hotkey: "3",
     cost: 60,
     accentColor: "#5ec4e8",
@@ -271,9 +334,65 @@ var TOWER_DEFS = {
         upgradeCost: 0
       }
     ]
+  },
+  ["arc" /* Arc */]: {
+    type: "arc" /* Arc */,
+    name: "Tesla",
+    role: "Chain lightning \xB7 pierces armor",
+    hotkey: "4",
+    cost: 105,
+    accentColor: "#a78bfa",
+    tiers: [
+      {
+        damage: 22,
+        range: 3.15,
+        fireRate: 1,
+        splashRadius: 0,
+        slowFactor: 0,
+        slowDuration: 0,
+        projectileSpeed: 9999,
+        upgradeCost: 125,
+        chainCount: 3,
+        armorPierce: 0.5
+      },
+      {
+        damage: 38,
+        range: 3.55,
+        fireRate: 1.18,
+        splashRadius: 0,
+        slowFactor: 0,
+        slowDuration: 0,
+        projectileSpeed: 9999,
+        upgradeCost: 190,
+        chainCount: 4,
+        armorPierce: 0.65
+      },
+      {
+        damage: 62,
+        range: 3.95,
+        fireRate: 1.38,
+        splashRadius: 0,
+        slowFactor: 0,
+        slowDuration: 0,
+        projectileSpeed: 9999,
+        upgradeCost: 0,
+        chainCount: 5,
+        armorPierce: 0.8
+      }
+    ]
   }
 };
-var TOWER_ORDER = ["archer" /* Archer */, "mortar" /* Mortar */, "frost" /* Frost */];
+var TOWER_ORDER = [
+  "archer" /* Archer */,
+  "mortar" /* Mortar */,
+  "frost" /* Frost */,
+  "arc" /* Arc */
+];
+var MP_TOWER_ORDER = [
+  "archer" /* Archer */,
+  "mortar" /* Mortar */,
+  "frost" /* Frost */
+];
 function getTowerStats(tower) {
   return TOWER_DEFS[tower.type].tiers[tower.tier];
 }
@@ -495,7 +614,7 @@ function swapSeriesScores(defenderWins, attackerWins, swapSides) {
   return swapSides ? { defenderWins: attackerWins, attackerWins: defenderWins } : { defenderWins, attackerWins };
 }
 function isValidMapId(value) {
-  return value === "valley" || value === "twin_pillars" || value === "canyon";
+  return value === "valley" || value === "twin_pillars" || value === "canyon" || value === "fortress_pass" || value === "crossroads";
 }
 function shouldStartMutualRematch(defenderVote, attackerVote) {
   if (!defenderVote || !attackerVote) {
@@ -533,9 +652,9 @@ function createRng(seed) {
   };
 }
 function addBaseRimProps(props, nextId, rng, biome) {
-  const treeA = biome === "twin_pillars" ? "autumn_tree" : biome === "canyon" ? "pineSpruce" : "pineA";
-  const treeB = biome === "twin_pillars" ? "cypress" : biome === "canyon" ? "pineB" : "pineB";
-  const treeC = biome === "twin_pillars" ? "autumn_tree" : biome === "canyon" ? "pineSpruce" : "oak";
+  const treeA = biome === "twin_pillars" || biome === "fortress_pass" ? "autumn_tree" : biome === "canyon" || biome === "crossroads" ? "pineSpruce" : "pineA";
+  const treeB = biome === "twin_pillars" || biome === "fortress_pass" ? "cypress" : biome === "canyon" || biome === "crossroads" ? "pineB" : "pineB";
+  const treeC = biome === "twin_pillars" || biome === "fortress_pass" ? "autumn_tree" : biome === "canyon" || biome === "crossroads" ? "pineSpruce" : "oak";
   const rimSpots = [
     // North forest border
     { col: 0, row: 1, kind: treeA, ox: -4, oy: -4, sc: 1.08 },
@@ -852,9 +971,173 @@ function createCanyonMap() {
   }
   return { id: "canyon", cols, rows, tiles, spawn, base, props };
 }
+function createFortressPassMap() {
+  const cols = GRID_COLS;
+  const rows = GRID_ROWS;
+  const tiles = Array.from(
+    { length: rows },
+    () => Array.from({ length: cols }, () => 0 /* Grass */)
+  );
+  for (let c = 0; c < cols; c++) {
+    tiles[0][c] = 2 /* Water */;
+    tiles[rows - 1][c] = 2 /* Water */;
+  }
+  const rockCells = [
+    // West canyon spur hanging from north bank
+    { col: 6, row: 2 },
+    { col: 6, row: 3 },
+    { col: 6, row: 4 },
+    { col: 6, row: 5 },
+    { col: 6, row: 6 },
+    // Center oasis rock island
+    { col: 11, row: 5 },
+    // East canyon spur rising from south bank
+    { col: 15, row: 5 },
+    { col: 15, row: 6 },
+    { col: 15, row: 7 },
+    { col: 15, row: 8 },
+    { col: 15, row: 9 }
+  ];
+  for (const r of rockCells) {
+    tiles[r.row][r.col] = 3 /* Rock */;
+  }
+  const spawn = { col: 1, row: 3 };
+  const base = { col: 20, row: 8 };
+  tiles[spawn.row][0] = 1 /* Path */;
+  tiles[spawn.row][spawn.col] = 4 /* Spawn */;
+  tiles[spawn.row][2] = 1 /* Path */;
+  tiles[base.row][base.col] = 5 /* Base */;
+  tiles[base.row][cols - 1] = 1 /* Path */;
+  tiles[base.row][19] = 1 /* Path */;
+  const rng = createRng(63109);
+  const props = [];
+  let propId = 1;
+  const nextId = () => propId++;
+  for (const r of rockCells) {
+    props.push({
+      id: nextId(),
+      kind: r.col === 11 ? "pillar" : "boulder",
+      col: r.col,
+      row: r.row,
+      offsetX: 0,
+      offsetY: 0,
+      rotation: r.col === 11 ? 0 : rng() * Math.PI * 2,
+      scale: r.col === 11 ? 1.08 : 0.96
+    });
+  }
+  addBaseRimProps(props, nextId, rng, "fortress_pass");
+  const extraProps = [
+    { col: 1, row: 2, kind: "brazier", ox: 18, oy: 12, sc: 1 },
+    { col: 1, row: 4, kind: "brazier", ox: 18, oy: -12, sc: 1 },
+    { col: 0, row: 2, kind: "banner_red", ox: 18, oy: 14, sc: 1.04 },
+    { col: 0, row: 4, kind: "banner_red", ox: 18, oy: -14, sc: 1.04 },
+    { col: 20, row: 7, kind: "brazier", ox: -22, oy: 14, sc: 1 },
+    { col: 20, row: 9, kind: "brazier", ox: -22, oy: -14, sc: 1 },
+    { col: 21, row: 7, kind: "banner_blue", ox: -16, oy: 12, sc: 1.06 },
+    { col: 21, row: 9, kind: "banner_blue", ox: -16, oy: -12, sc: 1.06 },
+    { col: 6, row: 7, kind: "brazier", ox: 0, oy: -12, sc: 0.86 },
+    { col: 15, row: 4, kind: "brazier", ox: 0, oy: 12, sc: 0.86 },
+    { col: 11, row: 1, kind: "cypress", ox: 0, oy: -14, sc: 0.94 },
+    { col: 11, row: 10, kind: "cypress", ox: 0, oy: 16, sc: 0.94 }
+  ];
+  for (const s of extraProps) {
+    props.push({
+      id: nextId(),
+      kind: s.kind,
+      col: s.col,
+      row: s.row,
+      offsetX: s.ox ?? 0,
+      offsetY: s.oy ?? 0,
+      rotation: rng() * Math.PI * 2,
+      scale: s.sc ?? 1
+    });
+  }
+  return { id: "fortress_pass", cols, rows, tiles, spawn, base, props };
+}
+function createCrossroadsMap() {
+  const cols = GRID_COLS;
+  const rows = GRID_ROWS;
+  const tiles = Array.from(
+    { length: rows },
+    () => Array.from({ length: cols }, () => 0 /* Grass */)
+  );
+  for (let c = 0; c < cols; c++) {
+    tiles[0][c] = 2 /* Water */;
+    tiles[rows - 1][c] = 2 /* Water */;
+  }
+  for (let c = 8; c <= 10; c++) {
+    tiles[3][c] = 2 /* Water */;
+    tiles[4][c] = 2 /* Water */;
+  }
+  for (let c = 11; c <= 13; c++) {
+    tiles[7][c] = 2 /* Water */;
+    tiles[8][c] = 2 /* Water */;
+  }
+  const rockCells = [
+    { col: 5, row: 5 },
+    { col: 10, row: 6 },
+    { col: 11, row: 5 },
+    { col: 16, row: 6 }
+  ];
+  for (const r of rockCells) {
+    tiles[r.row][r.col] = 3 /* Rock */;
+  }
+  const spawn = { col: 1, row: 6 };
+  const base = { col: 20, row: 5 };
+  tiles[spawn.row][0] = 1 /* Path */;
+  tiles[spawn.row][spawn.col] = 4 /* Spawn */;
+  tiles[spawn.row][2] = 1 /* Path */;
+  tiles[base.row][base.col] = 5 /* Base */;
+  tiles[base.row][cols - 1] = 1 /* Path */;
+  tiles[base.row][19] = 1 /* Path */;
+  const rng = createRng(99527);
+  const props = [];
+  let propId = 1;
+  const nextId = () => propId++;
+  for (const r of rockCells) {
+    props.push({
+      id: nextId(),
+      kind: "canyon_rock",
+      col: r.col,
+      row: r.row,
+      offsetX: 0,
+      offsetY: 0,
+      rotation: rng() * Math.PI * 2,
+      scale: r.col === 10 || r.col === 11 ? 1.06 : 1
+    });
+  }
+  addBaseRimProps(props, nextId, rng, "crossroads");
+  const extraProps = [
+    { col: 1, row: 5, kind: "brazier", ox: 18, oy: 12, sc: 1.04 },
+    { col: 1, row: 7, kind: "brazier", ox: 18, oy: -12, sc: 1.04 },
+    { col: 0, row: 5, kind: "banner_red", ox: 18, oy: 14, sc: 1.04 },
+    { col: 0, row: 7, kind: "banner_red", ox: 18, oy: -14, sc: 1.04 },
+    { col: 20, row: 4, kind: "brazier", ox: -22, oy: 14, sc: 1.04 },
+    { col: 20, row: 6, kind: "brazier", ox: -22, oy: -14, sc: 1.04 },
+    { col: 21, row: 4, kind: "banner_blue", ox: -16, oy: 12, sc: 1.06 },
+    { col: 21, row: 6, kind: "banner_blue", ox: -16, oy: -12, sc: 1.06 },
+    { col: 7, row: 3, kind: "brazier", ox: 16, oy: -4, sc: 0.88 },
+    { col: 14, row: 8, kind: "brazier", ox: -16, oy: 4, sc: 0.88 }
+  ];
+  for (const s of extraProps) {
+    props.push({
+      id: nextId(),
+      kind: s.kind,
+      col: s.col,
+      row: s.row,
+      offsetX: s.ox ?? 0,
+      offsetY: s.oy ?? 0,
+      rotation: rng() * Math.PI * 2,
+      scale: s.sc ?? 1
+    });
+  }
+  return { id: "crossroads", cols, rows, tiles, spawn, base, props };
+}
 function createMapById(mapId) {
   if (mapId === "twin_pillars") return createTwinPillarsMap();
   if (mapId === "canyon") return createCanyonMap();
+  if (mapId === "fortress_pass") return createFortressPassMap();
+  if (mapId === "crossroads") return createCrossroadsMap();
   return createValleyMap();
 }
 

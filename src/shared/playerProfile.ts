@@ -67,6 +67,22 @@ export interface EndlessStatsInfo {
 
 export type AchievementCategory = 'endless' | 'campaign' | 'combat' | 'multiplayer';
 
+export type CrestEmblemId = 'crest' | 'shield' | 'crown' | 'trophy' | 'flame' | 'infinity';
+
+export interface CrestEmblemDef {
+  id: CrestEmblemId;
+  label: string;
+}
+
+export const CREST_EMBLEMS: readonly CrestEmblemDef[] = [
+  { id: 'crest', label: 'Warden' },
+  { id: 'shield', label: 'Bastion' },
+  { id: 'crown', label: 'Royal' },
+  { id: 'trophy', label: 'Victor' },
+  { id: 'flame', label: 'Siege' },
+  { id: 'infinity', label: 'Endless' },
+] as const;
+
 export interface PlayerAchievement {
   id: string;
   title: string;
@@ -292,6 +308,17 @@ export function computePlayerAchievements(stats: PlayerProfileStats): PlayerAchi
   const endlessDepth = Math.max(0, bestWave - CAMPAIGN_WAVE_COUNT);
 
   return [
+    // ── Endless (5) ──
+    {
+      id: 'act_three_breaker',
+      title: 'Act III Breaker',
+      description: 'Reach Wave 20 in Solo defense',
+      category: 'endless',
+      unlocked: bestWave >= 20,
+      progress: Math.min(bestWave, 20),
+      target: 20,
+      accent: '#67e8f9',
+    },
     {
       id: 'endless_explorer',
       title: 'Endless Explorer',
@@ -323,6 +350,28 @@ export function computePlayerAchievements(stats: PlayerProfileStats): PlayerAchi
       accent: '#fde047',
     },
     {
+      id: 'eternal_myth',
+      title: 'Eternal Myth',
+      description: 'Survive to Wave 75 (+40 Endless)',
+      category: 'endless',
+      unlocked: bestWave >= CAMPAIGN_WAVE_COUNT + 40,
+      progress: Math.min(endlessDepth, 40),
+      target: 40,
+      accent: '#f472b6',
+    },
+
+    // ── Campaign (5) ──
+    {
+      id: 'first_watch',
+      title: 'First Watch',
+      description: 'Complete your first Solo run',
+      category: 'campaign',
+      unlocked: stats.soloGames >= 1,
+      progress: Math.min(stats.soloGames, 1),
+      target: 1,
+      accent: '#a3e635',
+    },
+    {
       id: 'keep_defender',
       title: 'Keep Defender',
       description: 'Complete your first Solo victory',
@@ -343,6 +392,16 @@ export function computePlayerAchievements(stats: PlayerProfileStats): PlayerAchi
       accent: '#34d399',
     },
     {
+      id: 'fortress_marshal',
+      title: 'Fortress Marshal',
+      description: 'Earn 10 Solo campaign victories',
+      category: 'campaign',
+      unlocked: stats.soloWins >= 10,
+      progress: Math.min(stats.soloWins, 10),
+      target: 10,
+      accent: '#2dd4bf',
+    },
+    {
       id: 'grand_cartographer',
       title: 'Grand Cartographer',
       description: 'Conquer all 5 arena maps',
@@ -351,6 +410,18 @@ export function computePlayerAchievements(stats: PlayerProfileStats): PlayerAchi
       progress: Math.min(stats.mapCleared.length, PLAYER_MAP_IDS.length),
       target: PLAYER_MAP_IDS.length,
       accent: '#f59e0b',
+    },
+
+    // ── Combat & Economy (5) ──
+    {
+      id: 'vanguard_slayer',
+      title: 'First Blood',
+      description: 'Defeat 50 invading enemies',
+      category: 'combat',
+      unlocked: stats.totalKills >= 50,
+      progress: Math.min(stats.totalKills, 50),
+      target: 50,
+      accent: '#fda4af',
     },
     {
       id: 'first_blood',
@@ -363,6 +434,16 @@ export function computePlayerAchievements(stats: PlayerProfileStats): PlayerAchi
       accent: '#fb7185',
     },
     {
+      id: 'horde_slayer',
+      title: 'Horde Slayer',
+      description: 'Defeat 1,000 invading enemies',
+      category: 'combat',
+      unlocked: stats.totalKills >= 1_000,
+      progress: Math.min(stats.totalKills, 1_000),
+      target: 1_000,
+      accent: '#f87171',
+    },
+    {
       id: 'vault_builder',
       title: 'Royal Treasurer',
       description: 'Earn 10,000 cumulative gold',
@@ -372,6 +453,18 @@ export function computePlayerAchievements(stats: PlayerProfileStats): PlayerAchi
       target: 10_000,
       accent: '#facc15',
     },
+    {
+      id: 'golden_citadel',
+      title: 'Golden Citadel',
+      description: 'Earn 50,000 cumulative gold',
+      category: 'combat',
+      unlocked: stats.totalGoldEarned >= 50_000,
+      progress: Math.min(stats.totalGoldEarned, 50_000),
+      target: 50_000,
+      accent: '#fbbf24',
+    },
+
+    // ── Multiplayer (5) ──
     {
       id: 'rival_challenger',
       title: 'Rival Challenger',
@@ -383,6 +476,26 @@ export function computePlayerAchievements(stats: PlayerProfileStats): PlayerAchi
       accent: '#60a5fa',
     },
     {
+      id: 'first_triumph',
+      title: 'First Triumph',
+      description: 'Win your first 1v1 Multiplayer duel',
+      category: 'multiplayer',
+      unlocked: stats.mpWins >= 1,
+      progress: Math.min(stats.mpWins, 1),
+      target: 1,
+      accent: '#38bdf8',
+    },
+    {
+      id: 'battle_tested',
+      title: 'Battle Tested',
+      description: 'Finish 5 live 1v1 Multiplayer matches',
+      category: 'multiplayer',
+      unlocked: stats.mpMatches >= 5,
+      progress: Math.min(stats.mpMatches, 5),
+      target: 5,
+      accent: '#93c5fd',
+    },
+    {
       id: 'arena_champion',
       title: 'Arena Champion',
       description: 'Win 3 live 1v1 Multiplayer duels',
@@ -392,7 +505,69 @@ export function computePlayerAchievements(stats: PlayerProfileStats): PlayerAchi
       target: 3,
       accent: '#818cf8',
     },
+    {
+      id: 'realm_warlord',
+      title: 'Realm Warlord',
+      description: 'Win 10 live 1v1 Multiplayer duels',
+      category: 'multiplayer',
+      unlocked: stats.mpWins >= 10,
+      progress: Math.min(stats.mpWins, 10),
+      target: 10,
+      accent: '#a78bfa',
+    },
   ];
+}
+
+export function computeWinRatePct(wins: number, total: number): number | null {
+  if (!Number.isFinite(total) || total <= 0) return null;
+  return Math.min(100, Math.max(0, Math.round((wins / total) * 100)));
+}
+
+export function getNextClosestAchievement(
+  achievements: PlayerAchievement[],
+): PlayerAchievement | null {
+  const locked = achievements.filter((a) => !a.unlocked);
+  if (locked.length === 0) return null;
+  return locked.reduce((best, item) => {
+    const bestPct = best.progress / Math.max(1, best.target);
+    const itemPct = item.progress / Math.max(1, item.target);
+    return itemPct > bestPct ? item : best;
+  });
+}
+
+export function getUnlockedCommanderTitles(stats: PlayerProfileStats): string[] {
+  const rank = computeCommanderRank(stats);
+  const unlockedAchTitles = computePlayerAchievements(stats)
+    .filter((a) => a.unlocked)
+    .map((a) => a.title);
+  const seen = new Set<string>([rank.title]);
+  const out = [rank.title];
+  for (const t of unlockedAchTitles) {
+    if (!seen.has(t)) {
+      seen.add(t);
+      out.push(t);
+    }
+  }
+  return out;
+}
+
+export function formatShareableProfileCard(
+  profile: PlayerProfile,
+  displayTitle?: string | null,
+): string {
+  const rank = computeCommanderRank(profile);
+  const endless = computeEndlessStats(profile.bestWave);
+  const achievements = computePlayerAchievements(profile);
+  const unlockedCount = achievements.filter((a) => a.unlocked).length;
+  const title = displayTitle && displayTitle.trim().length > 0 ? displayTitle.trim() : rank.title;
+  const wavePart = endless.reachedEndless
+    ? `Wave ${profile.bestWave} (Endless +${endless.endlessWavesCleared})`
+    : `Wave ${profile.bestWave}`;
+  return [
+    `Stackfort Commander: ${profile.displayName} (${title})`,
+    `Best: ${wavePart} | Arenas: ${profile.mapCleared.length}/${PLAYER_MAP_IDS.length} | Achievements: ${unlockedCount}/${achievements.length}`,
+    `Solo: ${profile.soloWins}W/${profile.soloGames}G | 1v1: ${profile.mpWins}W/${profile.mpMatches}M | Kills: ${profile.totalKills.toLocaleString()}`,
+  ].join('\n');
 }
 
 export function computeCommanderRank(stats: PlayerProfileStats): CommanderRankInfo {

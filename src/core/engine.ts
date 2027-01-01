@@ -282,9 +282,16 @@ export class GameEngine {
   }
 
   public toggleSpeed(): void {
+    this.sound.unlock();
     this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 3 : 1;
+    this.sound.playSelect();
     this.hudDirty = true;
     this.pushHudSnapshot(true);
+  }
+
+  public playAchievementFanfare(): void {
+    this.sound.unlock();
+    this.sound.playAchievement();
   }
 
   public toggleMute(): void {
@@ -294,8 +301,24 @@ export class GameEngine {
     this.pushHudSnapshot(true);
   }
 
+  public setMuted(muted: boolean): void {
+    if (this.sound.isMuted() === muted) return;
+    this.sound.toggleMute();
+    this.hudDirty = true;
+    this.pushHudSnapshot(true);
+  }
+
   public toggleAutoWave(): void {
+    this.sound.unlock();
     this.autoWave = !this.autoWave;
+    this.sound.playSelect();
+    this.hudDirty = true;
+    this.pushHudSnapshot(true);
+  }
+
+  public setAutoWave(enabled: boolean): void {
+    if (this.autoWave === enabled) return;
+    this.autoWave = enabled;
     this.hudDirty = true;
     this.pushHudSnapshot(true);
   }
@@ -305,6 +328,7 @@ export class GameEngine {
     if (this.phase !== GamePhase.Playing) return;
     if (this.barrageAiming) {
       this.barrageAiming = false;
+      this.sound.playSelect();
     } else if (this.barrageCooldown > 0.05) {
       this.sound.playInvalid();
       this.showToast(`Arrow Rain ready in ${Math.ceil(this.barrageCooldown)}s`, 'warn', 1.4);
@@ -312,6 +336,7 @@ export class GameEngine {
       this.barrageAiming = true;
       this.selectedBuildTower = null;
       this.selectedTowerId = null;
+      this.sound.playSelect();
     }
     this.hudDirty = true;
     this.pushHudSnapshot(true);
@@ -324,6 +349,7 @@ export class GameEngine {
     this.isVictory = false;
     this.phase = GamePhase.Playing;
     this.betweenWaveTimer = BETWEEN_WAVE_DURATION;
+    this.sound.playWarhorn(0.9);
     this.syncBodyState();
     this.showToast('Endless Mode engaged! Survive as long as you can.', 'good', 3.2);
     this.hudDirty = true;
@@ -340,6 +366,7 @@ export class GameEngine {
       this.selectedBuildTower = type;
       this.selectedTowerId = null;
     }
+    this.sound.playSelect();
     this.lastHoverKey = -1;
     this.hudDirty = true;
     this.pushHudSnapshot(true);
@@ -997,6 +1024,7 @@ export class GameEngine {
             }
           }
           if (healedAny) {
+            this.sound.playHeal();
             this.particles.spawnShockwave(e.x, e.y, radiusPx * 0.72, '#34d399', 0.42);
             this.particles.burst(e.x, e.y, 18, 6, ['#6ee7b7', '#34d399', '#d1fae5'], 52, 85, 3);
             e.healTimer = def.healInterval ?? 2.4;
@@ -1023,6 +1051,7 @@ export class GameEngine {
               ally.hasteTimer = Math.max(ally.hasteTimer ?? 0, dur);
             }
           }
+          this.sound.playWarhorn(0.55);
           this.particles.spawnShockwave(e.x, e.y, radiusPx * 0.78, '#fb923c', 0.44);
           this.particles.burst(e.x, e.y, 22, 8, ['#fde047', '#fb923c', '#f87171'], 78, 95, 3.2);
           e.warhornTimer = def.warhornInterval ?? 5.5;
@@ -1342,6 +1371,7 @@ export class GameEngine {
             angle: enemy.angle,
           });
         }
+        this.sound.playSplit();
         this.particles.burst(enemy.x, enemy.y, 14, 12, ['#c084fc', '#a855f7', '#fde047'], 95, 130, 3.6);
       }
 
@@ -1429,12 +1459,14 @@ export class GameEngine {
         3.4,
       );
     } else if (brokePersonalBest && this.endlessMode) {
+      this.sound.playWaveClear(true);
       this.showToast(
         `New Record! Endless Wave ${this.wave} (+${endlessDepth}) · +${totalBonus}g`,
         'good',
         3.0,
       );
     } else {
+      this.sound.playWaveClear(flawlessBonus > 0);
       this.showToast(
         flawlessBonus > 0
           ? `Flawless Wave ${this.wave}! +${totalBonus}g`

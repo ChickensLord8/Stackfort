@@ -1,7 +1,7 @@
 import { ARENA_MAP_ORDER, ARENA_MAPS, MapId } from '../shared/mpRules';
-import { computeEndlessStats } from '../shared/playerProfile';
+import { computeEndlessStats, type CrestEmblemId } from '../shared/playerProfile';
+import { AccountCrest } from './AccountCrest';
 import {
-  AccountCrestIcon,
   CrownIcon,
   ScrollVoteIcon,
   ShieldIcon,
@@ -20,6 +20,8 @@ interface TitleOverlayProps {
   onOpenAccount: () => void;
   accountLabel: string | null;
   accountRank?: string | null;
+  accountEmblemId?: CrestEmblemId;
+  accountAchievementSummary?: string | null;
 }
 
 export function TitleOverlay({
@@ -32,6 +34,8 @@ export function TitleOverlay({
   onOpenAccount,
   accountLabel,
   accountRank,
+  accountEmblemId = 'crest',
+  accountAchievementSummary = null,
 }: TitleOverlayProps) {
   return (
     <div className="pointer-events-none safe-hud fixed inset-0 z-20 flex flex-col justify-between overflow-y-auto p-5 sm:p-7 md:p-9">
@@ -62,10 +66,17 @@ export function TitleOverlay({
           onClick={onOpenAccount}
           className="pointer-events-auto cursor-pointer flex min-h-[40px] items-center gap-2.5 rounded-lg border border-[#b08e5c]/45 bg-[#1b1610]/86 px-3 py-1.5 text-left transition-colors hover:border-[#f2c155] hover:bg-[#2b2217] whitespace-nowrap"
         >
-          <AccountCrestIcon className="h-5 w-5 shrink-0" />
+          <AccountCrest emblemId={accountEmblemId} className="h-5 w-5 shrink-0" />
           <div className="leading-tight">
-            <div className="max-w-[136px] truncate font-display text-base font-bold tracking-wide text-[#fff3cf]">
-              {accountLabel ?? 'Sign in'}
+            <div className="flex items-center gap-1.5">
+              <span className="max-w-[136px] truncate font-display text-base font-bold tracking-wide text-[#fff3cf]">
+                {accountLabel ?? 'Sign in'}
+              </span>
+              {accountAchievementSummary && (
+                <span className="rounded bg-[#3b2d12] px-1 py-px text-[10px] font-bold tabular-nums text-[#fde68a] border border-[#e6b85c]/40">
+                  {accountAchievementSummary}
+                </span>
+              )}
             </div>
             <div className="text-[11px] font-medium text-[#d4c7ac]">
               {accountRank ?? 'Save progress'}

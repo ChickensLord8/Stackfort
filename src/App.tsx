@@ -1,5 +1,11 @@
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  detectNewUnlockedIds,
+  loadAccountPrefs,
+  saveAccountPrefs,
+  type AccountLocalPrefs,
+} from './core/accountPrefs';
 import { GameEngine } from './core/engine';
 import {
   auth,
@@ -12,15 +18,19 @@ import { GameRenderer } from './rendering/renderer';
 import { GameMode } from './shared/mpRules';
 import {
   computeCommanderRank,
+  computePlayerAchievements,
+  getUnlockedCommanderTitles,
   mergeEndlessExtensionIntoProfile,
   mergeMpMatchIntoProfile,
   mergeSoloMatchIntoProfile,
+  type PlayerAchievement,
   type PlayerProfile,
 } from './shared/playerProfile';
 import type { FavoriteModeId } from './shared/survey';
 import { GamePhase, HudSnapshot } from './types';
-import { AccountModal } from './ui/AccountModal';
+import { AccountModal, type AccountTab } from './ui/AccountModal';
 import { HudOverlay } from './ui/HudOverlay';
+import { TrophyIcon } from './ui/Icons';
 import { MpEndModal } from './ui/MpEndModal';
 import { MpHudOverlay } from './ui/MpHudOverlay';
 import { MpLobbyOverlay } from './ui/MpLobbyOverlay';
@@ -75,12 +85,24 @@ export default function App() {
   const [playerProfile, setPlayerProfile] = useState<PlayerProfile | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [accountInitialTab, setAccountInitialTab] = useState<AccountTab>('overview');
+  const [accountPrefs, setAccountPrefs] = useState<AccountLocalPrefs>({
+    emblemId: 'crest',
+    equippedTitle: null,
+    seenAchievementIds: null,
+    defaultAutoWave: false,
+    defaultMuted: false,
+  });
+  const [unlockedToast, setUnlockedToast] = useState<PlayerAchievement | null>(null);
   const [syncStatus, setSyncStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
 
   const hudRef = useRef(hud);
   hudRef.current = hud;
   const playerProfileRef = useRef<PlayerProfile | null>(null);
   playerProfileRef.current = playerProfile;
+  const accountPrefsRef = useRef(accountPrefs);
+  accountPrefsRef.current = accountPrefs;
+  const toastTimerRef = useRef<number | null>(null);
   const soloSaveRef = useRef<{
     baseSaved: boolean;
     endlessFinalSaved: boolean;
@@ -120,6 +142,8 @@ export default function App() {
       if (playerProfileRef.current) {
         engine.syncBestWave(playerProfileRef.current.bestWave);
       }
+      engine.setAutoWave(accountPrefsRef.current.defaultAutoWave);
+      engine.setMuted(accountPrefsRef.current.defaultMuted);
       return () => {
         engine.dispose();
         soloEngineRef.current = null;
@@ -146,11 +170,23 @@ export default function App() {
       setAuthUser(nextUser);
       if (!nextUser) {
         setPlayerProfile(null);
+        setAccountPrefs({
+          emblemId: 'crest',
+          equippedTitle: null,
+          seenAchievementIds: null,
+          defaultAutoWave: false,
+          defaultMuted: false,
+        });
         setLoadingProfile(false);
         setSyncStatus('idle');
         appliedMapForUidRef.current = null;
         return;
       }
+
+      const storedPrefs = loadAccountPrefs(nextUser.uid);
+      setAccountPrefs(storedPrefs);
+      soloEngineRef.current?.setAutoWave(storedPrefs.defaultAutoWave);
+      soloEngineRef.current?.setMuted(storedPrefs.defaultMuted);
 
       setLoadingProfile(true);
       setSyncStatus('saving');
@@ -161,6 +197,16 @@ export default function App() {
           setSyncStatus('saved');
           saveBestWave(loaded.bestWave);
           soloEngineRef.current?.syncBestWave(loaded.bestWave);
+
+          const allUnlocked = computePlayerAchievements(loaded).filter((a) => a.unlocked);
+          const { nextPrefs, changed } = detectNewUnlockedIds(
+            storedPrefs,
+            allUnlocked.map((a) => a.id),
+          );
+          if (changed) {
+            setAccountPrefs(nextPrefs);
+            saveAccountPrefs(nextUser.uid, nextPrefs);
+          }
 
           try {
             if (!window.localStorage.getItem(NAME_STORAGE_KEY)?.trim()) {
@@ -216,6 +262,27 @@ export default function App() {
       setPlayerProfile(next);
       saveBestWave(next.bestWave);
       soloEngineRef.current?.syncBestWave(next.bestWave);
+
+      const allAchievements = computePlayerAchievements(next);
+      const unlocked = allAchievements.filter((a) => a.unlocked);
+      const { newIds, nextPrefs, changed } = detectNewUnlockedIds(
+        accountPrefsRef.current,
+        unlocked.map((a) => a.id),
+      );
+      if (changed) {
+        setAccountPrefs(nextPrefs);
+        saveAccountPrefs(authUser.uid, nextPrefs);
+      }
+      if (newIds.length > 0) {
+        const latest = unlocked.find((a) => a.id === newIds[newIds.length - 1]) ?? null;
+        if (latest) {
+          setUnlockedToast(latest);
+          soloEngineRef.current?.playAchievementFanfare();
+          if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+          toastTimerRef.current = window.setTimeout(() => setUnlockedToast(null), 5000);
+        }
+      }
+
       setSyncStatus('saving');
       void savePlayerProfileProgress(authUser.uid, next)
         .then(() => setSyncStatus('saved'))
@@ -318,7 +385,28 @@ export default function App() {
     const next = mergeMpMatchIntoProfile(playerProfileRef.current, {
       won: mp.room.winner === mp.role,
     });
+    playerProfileRef.current = next;
     setPlayerProfile(next);
+
+    const unlocked = computePlayerAchievements(next).filter((a) => a.unlocked);
+    const { newIds, nextPrefs, changed } = detectNewUnlockedIds(
+      accountPrefsRef.current,
+      unlocked.map((a) => a.id),
+    );
+    if (changed) {
+      setAccountPrefs(nextPrefs);
+      saveAccountPrefs(authUser.uid, nextPrefs);
+    }
+    if (newIds.length > 0) {
+      const latest = unlocked.find((a) => a.id === newIds[newIds.length - 1]) ?? null;
+      if (latest) {
+        setUnlockedToast(latest);
+        soloEngineRef.current?.playAchievementFanfare();
+        if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = window.setTimeout(() => setUnlockedToast(null), 5000);
+      }
+    }
+
     setSyncStatus('saving');
     void savePlayerProfileProgress(authUser.uid, next)
       .then(() => setSyncStatus('saved'))
@@ -327,12 +415,38 @@ export default function App() {
 
   const accountRankTitle = useMemo(() => {
     if (!playerProfile) return null;
-    return computeCommanderRank(playerProfile).title;
+    const rankTitle = computeCommanderRank(playerProfile).title;
+    const validTitles = getUnlockedCommanderTitles(playerProfile);
+    if (accountPrefs.equippedTitle && validTitles.includes(accountPrefs.equippedTitle)) {
+      return accountPrefs.equippedTitle;
+    }
+    return rankTitle;
+  }, [playerProfile, accountPrefs.equippedTitle]);
+
+  const accountAchievementSummary = useMemo(() => {
+    if (!playerProfile) return null;
+    const all = computePlayerAchievements(playerProfile);
+    const unlocked = all.filter((a) => a.unlocked).length;
+    return `${unlocked}/${all.length}`;
   }, [playerProfile]);
 
   const accountLabel = authUser
     ? playerProfile?.displayName || authUser.displayName?.split(' ')[0] || 'Commander'
     : null;
+
+  const openAccountTab = (tab: AccountTab = 'overview') => {
+    setAccountInitialTab(tab);
+    setAccountOpen(true);
+  };
+
+  const handlePrefsUpdated = (next: AccountLocalPrefs) => {
+    setAccountPrefs(next);
+    if (authUser) {
+      saveAccountPrefs(authUser.uid, next);
+    }
+    soloEngineRef.current?.setAutoWave(next.defaultAutoWave);
+    soloEngineRef.current?.setMuted(next.defaultMuted);
+  };
 
   const handleProfileUpdated = (next: PlayerProfile) => {
     setPlayerProfile(next);
@@ -368,9 +482,11 @@ export default function App() {
           mapId={hud.mapId}
           onSelectMap={(mapId) => soloEngineRef.current?.setMap(mapId)}
           onOpenSurvey={() => openSurvey('solo')}
-          onOpenAccount={() => setAccountOpen(true)}
+          onOpenAccount={() => openAccountTab('overview')}
           accountLabel={accountLabel}
           accountRank={accountRankTitle}
+          accountEmblemId={authUser ? accountPrefs.emblemId : 'crest'}
+          accountAchievementSummary={accountAchievementSummary}
         />
       )}
 
@@ -403,7 +519,7 @@ export default function App() {
             onContinueEndless={() => soloEngineRef.current?.continueEndless()}
             onTitle={() => soloEngineRef.current?.returnToTitle()}
             onOpenSurvey={() => openSurvey('solo')}
-            onOpenAccount={() => setAccountOpen(true)}
+            onOpenAccount={() => openAccountTab('achievements')}
           />
         )}
 
@@ -465,8 +581,10 @@ export default function App() {
 
       <AccountModal
         open={accountOpen}
+        initialTab={accountInitialTab}
         user={authUser}
         profile={playerProfile}
+        accountPrefs={accountPrefs}
         loadingProfile={loadingProfile}
         syncStatus={syncStatus}
         localBestWave={hud.bestWave}
@@ -474,7 +592,36 @@ export default function App() {
         onProfileUpdated={handleProfileUpdated}
         onProfileDeleted={handleProfileDeleted}
         onApplyPreferredMap={(mapId) => soloEngineRef.current?.setMap(mapId)}
+        onPrefsUpdated={handlePrefsUpdated}
       />
+
+      {unlockedToast && (
+        <button
+          type="button"
+          onClick={() => {
+            setUnlockedToast(null);
+            openAccountTab('achievements');
+          }}
+          className="panel-wood fixed left-1/2 top-4 z-50 flex -translate-x-1/2 cursor-pointer items-center gap-2.5 rounded-xl border-[#fde047]/80 px-4 py-2.5 text-left animate-toast-in shadow-2xl"
+          role="status"
+          aria-live="polite"
+        >
+          <span
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#1a1309]"
+            style={{ backgroundColor: unlockedToast.accent }}
+          >
+            <TrophyIcon className="h-4 w-4 text-[#1a1309]" />
+          </span>
+          <div className="leading-tight">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#fde68a]">
+              Achievement Unlocked
+            </div>
+            <div className="font-display text-lg font-extrabold tracking-wide text-[#f8ecd0]">
+              {unlockedToast.title}
+            </div>
+          </div>
+        </button>
+      )}
 
       <SurveyModal
         open={surveyOpen}

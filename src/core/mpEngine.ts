@@ -697,6 +697,7 @@ export class MpGameEngine {
       if (t) t.recoil = 1;
       if (ev.towerType === TowerType.Mortar) this.sound.playMortarFire();
       else if (ev.towerType === TowerType.Frost) this.sound.playFrost();
+      else if (ev.towerType === TowerType.Arc) this.sound.playLightning();
       else this.sound.playArrow();
       return;
     }
